@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src 'self'; form-action 'self'; upgrade-insecure-requests">
+<title>Indicadores | Fluxo UPA Central</title>
+<script src="Mapa-De-Dietas/public/vendor/chart.umd.js"></script>
+<script src="Mapa-De-Dietas/public/vendor/xlsx.full.min.js"></script>
+<style>
+:root{--bg1:#f1f5f9;--bg2:#e8eef5;--bg3:#f8fafc;--card:#fff;--tx:#182230;--mut:#596579;--bd:#d5dde7;--g:#137a50;--b:#1d4ed8;--cyan:#0b63ce;--header:#173b70}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2) 55%,var(--bg3));color:var(--tx);min-height:100vh;min-height:100dvh}
+header{position:static;background:var(--header);color:#fff;border-bottom:1px solid #d5dde7;padding:12px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header>div:first-child img{object-fit:contain;padding:3px;border-radius:8px;background:#fff}
+header small{color:#dbeafe}
+main{width:100%;max-width:1280px;margin:0 auto;padding:16px}
+.btn{border:1px solid #c7d2e0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;background:#fff;color:#1d4ed8}
+.btn.p{background:var(--b);color:#fff;border-color:var(--b)}.btn.d{background:#fff1f2;color:#b42318;padding:4px 8px}
+.card{min-width:0;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(24,34,48,.06)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;align-items:end}
+.row>*{min-width:0}.row label{flex:1 1 160px;min-width:min(100%,160px);font-size:.75rem;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+input,select{width:100%;min-width:0;padding:7px;border:1px solid #c7d2e0;border-radius:6px;background:#fff;color:var(--tx)}
+select option{background:#fff;color:var(--tx)}
+.grid{display:grid;gap:12px;margin-bottom:12px;min-width:0}.grid>*{min-width:0}.k4{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.k6{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.c2{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.kpi .v{font-size:1.9rem;font-weight:700}.kpi .l{font-size:.75rem;color:var(--mut);text-transform:uppercase}.kpi .s{font-size:.8rem;color:var(--mut)}
+.cause{cursor:pointer;border:1px solid var(--cause-color);border-left:6px solid var(--cause-color);transition:transform .15s,box-shadow .15s}
+.cause:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(24,34,48,.12)}
+.cause.on{box-shadow:0 0 0 2px var(--b)}.cause .v{font-size:1.6rem;font-weight:700;color:#172b4d}
+.bar{height:8px;background:#e6ebf2;border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%}
+.chip{display:inline-flex;gap:6px;background:var(--b);color:#fff;border-radius:99px;padding:3px 10px;font-size:.8rem;cursor:pointer}
+h2{font-size:.95rem;margin:0 0 8px}.ch{position:relative;height:clamp(220px,32vw,290px);min-width:0}
+.chart-card{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s,border-color .28s}
+.chart-card:hover{transform:translateY(-3px);border-color:#7aa7f7;box-shadow:0 10px 24px rgba(24,34,48,.12)}
+.chart-card canvas{transition:filter .28s}
+.chart-card:hover canvas{filter:drop-shadow(0 3px 8px rgba(29,78,216,.12))}
+@media(prefers-reduced-motion:reduce){.chart-card,.chart-card canvas{transition:none}.chart-card:hover{transform:none}}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:7px;border-bottom:1px solid #e6ebf2}
+.notifications-table{table-layout:fixed}
+.notifications-table th:nth-child(1){width:88px}.notifications-table th:nth-child(2){width:112px}
+.notifications-table th:nth-child(3){width:190px}.notifications-table th:nth-child(4){width:195px}
+.notifications-table th:nth-child(5){width:clamp(150px,15vw,180px)}
+.satisfaction-table th:nth-child(1){width:90px}.satisfaction-table th:nth-child(2){width:90px}
+.satisfaction-table th:nth-child(3){width:180px}.satisfaction-table th:nth-child(4){width:115px}
+.satisfaction-table th:nth-child(5){width:clamp(240px,32vw,460px)}
+.table-pagination{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.table-pagination .btn{min-width:96px}.table-page-info{color:var(--mut);font-size:.85rem;text-align:center}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.notifications-table td{vertical-align:top;overflow-wrap:anywhere}
+.notifications-table td:nth-child(5){white-space:normal;line-height:1.35}
+.satisfaction-table td:nth-child(5){white-space:pre-wrap;line-height:1.35}
+.notifications-table-wrap{overflow-x:auto}
+th{color:var(--mut);font-size:.72rem;text-transform:uppercase}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,2fr) 36px;gap:8px;align-items:center;font-size:.85rem;margin:5px 0;cursor:pointer}
+.msg{font-size:.85rem;color:var(--mut)}.warn{background:#fff7e0;border:1px solid #f1d58a;color:#765500;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:.85rem}
+details summary{cursor:pointer;font-weight:600;color:var(--tx)}.src{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e6ebf2;font-size:.85rem}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;border-bottom:1px solid var(--bd)}.tab{border:1px solid var(--bd);background:#fff;color:var(--mut);padding:9px 18px;border-radius:10px 10px 0 0;font-weight:600;cursor:pointer}
+.tab.on{background:var(--b);color:#fff;border-color:var(--b)}.sc{border-left:6px solid;cursor:pointer;transition:transform .15s,box-shadow .15s}.sc:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(24,34,48,.12)}.sc.selected{box-shadow:0 0 0 2px var(--header)}.sc:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}.sc .v{font-size:1.7rem;font-weight:700}
+.sb{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0;background:#e6ebf2}.sb i{display:block;height:100%}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.header-actions,.portal-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.portal-nav{margin:0}
+.portal-nav .btn{white-space:nowrap}
+.header-actions .btn{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-color:rgba(255,255,255,.82);
+  border-radius:10px;
+  background:linear-gradient(145deg,#fff,#eaf2ff);
+  color:#123e9a;
+  box-shadow:0 4px 0 #9fb3d1,0 8px 16px rgba(4,20,48,.25);
+  transform:perspective(520px) translateY(0) rotateX(0);
+  transform-style:preserve-3d;
+  transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .22s ease,filter .22s ease;
+  will-change:transform
+}
+.header-actions .btn::after{
+  content:"";
+  position:absolute;
+  inset:1px;
+  z-index:-1;
+  border-radius:8px;
+  background:linear-gradient(120deg,rgba(255,255,255,.9),transparent 52%);
+  opacity:.75;
+  pointer-events:none
+}
+.header-actions .btn:hover{
+  transform:perspective(520px) translateY(-4px) rotateX(8deg);
+  box-shadow:0 8px 0 #91a8ca,0 16px 24px rgba(4,20,48,.32);
+  filter:brightness(1.04)
+}
+.header-actions .btn:active{
+  transform:perspective(520px) translateY(3px) rotateX(-3deg) scale(.98);
+  box-shadow:0 1px 0 #91a8ca,0 4px 8px rgba(4,20,48,.24)
+}
+.header-actions #bProfile,.header-actions #bSignOut,.header-actions #bSync{
+  animation:header-button-enter .55s cubic-bezier(.2,.8,.2,1) both
+}
+.header-actions #bSignOut{animation-delay:.08s}
+.header-actions #bSync{animation-delay:.16s}
+@keyframes header-button-enter{
+  from{opacity:0;transform:perspective(520px) translateY(-12px) rotateX(-18deg)}
+  to{opacity:1;transform:perspective(520px) translateY(0) rotateX(0)}
+}
+@media(max-width:700px){
+  .notifications-table-wrap{overflow:visible}
+  .satisfaction-table{min-width:0}
+  .notifications-table,.notifications-table tbody{display:block;width:100%}
+  .notifications-table tbody tr:first-child{display:none}
+  .notifications-table tbody tr:not(:first-child){display:block;margin:0 0 10px;padding:4px 10px;background:var(--bg3);border:1px solid var(--bd);border-radius:10px}
+  .notifications-table td{display:grid;grid-template-columns:minmax(112px,38%) minmax(0,1fr);gap:8px;padding:8px 0}
+  .notifications-table td::before{content:attr(data-label);color:var(--mut);font-size:.67rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+  .notifications-table td:last-child{border-bottom:0}
+}
+@media(max-width:600px){header{padding:12px 14px;align-items:flex-start}header>div:first-child{max-width:100%}header h1{font-size:1.1rem}.header-actions{width:100%;justify-content:flex-start}.header-actions .btn{flex:1 1 auto}main{padding:12px}.k4{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}.k6{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.c2{grid-template-columns:minmax(0,1fr)}.row{align-items:stretch}.row label{flex-basis:calc(50% - 6px)}.dl{grid-template-columns:minmax(0,1fr) minmax(48px,1fr) 30px}.card{padding:12px}}
+@media(max-width:360px){main{padding:8px}.grid{gap:8px}.card{padding:10px}.header-actions{gap:6px}.header-actions .btn{padding:8px}.row label{flex-basis:100%}.tabs .tab{flex:1 1 100%;border-radius:8px}}
+@media(prefers-reduced-motion:reduce){
+  .header-actions .btn{animation:none;transition:none}
+  .header-actions .btn:hover,.header-actions .btn:active{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:14px"><img src="Mapa-De-Dietas/public/assets/fucs-logo.jpg" alt="Logo FUCS - Fundação Universidade de Caxias do Sul" height="46"><div><h1>Indicadores da UPA 24h</h1></div></div>
+  <div class="header-actions">
+    <nav class="portal-nav" aria-label="Navegação do portal">
+      <button class="btn" type="button" id="bProfile">Perfil</button>
+      <button class="btn" type="button" id="bSignOut">Sair</button>
+    </nav>
+    <button class="btn" id="bSync">⟳ Atualizar</button>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" multiple hidden>
+  </div>
+</header>
+<main>
+  <div class="tabs"><button class="tab on" id="tEv" onclick="showTab('ev')">Eventos adversos</button><button class="tab" id="tSat" onclick="showTab('sat')">Pesquisa de satisfação</button></div>
+<section id="tabEv">
+  <div id="eventsSyncStatus" class="msg" role="status" aria-live="polite" hidden></div>
+  <div id="demo" class="warn" hidden>Mostrando dados de exemplo. Conecte o Supabase para ver os dados reais.</div>
+
+  <details class="card" style="margin-bottom:12px" hidden>
+    <summary>Fontes de dados (Supabase e arquivos importados)</summary>
+    <div class="row" style="margin-top:10px">
+      <label>URL do Supabase<input id="sbUrl" size="34" placeholder="https://xxxx.supabase.co"></label>
+      <label>Chave pública (anon)<input id="sbKey" size="34" type="password"></label>
+      <label>Tabela eventos<input id="sbTab" size="18" placeholder="eventos_adversos"></label>
+      <label>Tabela satisfação<input id="sbTabS" size="18" placeholder="pesquisa_satisfacao"></label>
+      <button class="btn p" id="bSave">Salvar e sincronizar</button>
+    </div>
+    <div id="srcs"></div><div id="srcsSat"></div><div class="msg" id="msg"></div>
+  </details>
+
+  <div class="card row">
+    <label>De<input type="date" id="fFrom"></label>
+    <label>Até<input type="date" id="fTo"></label>
+    <label>Turno<select id="fTurno"></select></label>
+    <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <button class="btn" style="border:1px solid var(--bd)" id="bClear">Limpar filtros</button>
+  </div>
+
+  <div class="grid k4" id="kpis"></div>
+  <h2>Causas por tipo de ocorrência <span class="msg">(clique para filtrar)</span></h2>
+  <div class="grid k6" id="causes"></div>
+  <div class="card" style="margin-bottom:12px" id="detail"></div>
+
+  <div class="grid c2">
+    <div class="card chart-card"><h2>Tipo da ocorrência</h2><div class="ch"><canvas id="cTipo"></canvas></div></div>
+    <div class="card chart-card"><h2>Setor do incidente</h2><div class="ch"><canvas id="cSetor"></canvas></div></div>
+    <div class="card chart-card"><h2>Turno da ocorrência</h2><div class="ch"><canvas id="cTurno"></canvas></div></div>
+    <div class="card chart-card"><h2>Evolução por dia</h2><div class="ch"><canvas id="cDia"></canvas></div></div>
+  </div>
+
+  <div class="card"><h2>Últimas notificações</h2><p id="eventTableInfo" class="msg"></p><div class="notifications-table-wrap"><table id="tbl" class="notifications-table"></table></div><div class="table-pagination" aria-label="Paginação das notificações"><button class="btn" id="eventTablePrev" type="button" aria-label="Página anterior">‹ Anterior</button><span id="eventTablePageInfo" class="table-page-info" aria-live="polite"></span><button class="btn" id="eventTableNext" type="button" aria-label="Próxima página">Próxima ›</button></div></div>
+</section>
+<section id="tabSat" hidden>
+  <div id="satDemo" class="warn" hidden>Mostrando dados de exemplo da pesquisa de satisfação (5 serviços). Conecte o Supabase para ver os dados reais.</div>
+  <div id="satSyncStatus" class="msg" role="status" aria-live="polite" hidden></div>
+  <div class="card row">
+    <label>De<input type="date" id="sFrom"></label><label>Até<input type="date" id="sTo"></label>
+    <label>Respondente<select id="sQuem"></select></label><label>Período<select id="sPer"></select></label>
+    <button class="btn" style="border:1px solid var(--bd)" id="sClear">Limpar filtros</button>
+  </div>
+  <div class="grid k4" id="sKpis"></div>
+  <h2>Avaliação por serviço (em %) <span class="msg" id="mapTxt"></span> <span class="msg" id="satServiceFilter"></span></h2>
+  <div class="grid" id="sServ" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))"></div>
+  <div class="grid c2">
+    <div class="card chart-card"><h2 id="satOverallTitle">Avaliação geral do atendimento (%) <span class="msg">(clique em uma avaliação para filtrar)</span></h2><div class="ch"><canvas id="cSatG"></canvas></div></div>
+    <div class="card chart-card"><h2>Distribuição por serviço (%) <span class="msg">(clique em uma avaliação para filtrar)</span></h2><div class="ch"><canvas id="cSatS"></canvas></div></div>
+    <div class="card chart-card"><h2>Quem respondeu <span class="msg">(clique para filtrar)</span></h2><div class="ch"><canvas id="cQuem"></canvas></div></div>
+    <div class="card chart-card"><h2>Período do atendimento <span class="msg">(clique para filtrar)</span></h2><div class="ch"><canvas id="cPer"></canvas></div></div>
+  </div>
+  <div class="card"><h2>Respostas detalhadas</h2><p class="msg">Cada linha corresponde a um serviço avaliado; o comentário da resposta pode se repetir entre serviços.</p><p id="satTableInfo" class="msg"></p><div class="notifications-table-wrap"><table id="satTbl" class="notifications-table satisfaction-table"></table></div><div class="table-pagination" aria-label="Paginação das respostas detalhadas"><button class="btn" id="satTablePrev" type="button" aria-label="Página anterior">‹ Anterior</button><span id="satTablePageInfo" class="table-page-info" aria-live="polite"></span><button class="btn" id="satTableNext" type="button" aria-label="Próxima página">Próxima ›</button></div></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+ $('bProfile').onclick=()=>window.parent.postMessage({type:'fluxo-upa:navigate-profile'},location.origin);
+ $('bSignOut').onclick=()=>window.parent.postMessage({type:'fluxo-upa:navigate-home'},location.origin);
+Chart.defaults.color='#344054';Chart.defaults.borderColor='rgba(52,64,84,.14)';
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+Chart.defaults.animation.duration=reduceMotion?0:700;
+Chart.defaults.transitions.active.animation.duration=reduceMotion?0:350;
+Chart.defaults.elements.arc.hoverOffset=reduceMotion?0:12;
+Chart.defaults.elements.arc.hoverBorderColor='#fff';
+Chart.defaults.elements.bar.borderRadius=5;
+Chart.defaults.elements.bar.hoverBorderWidth=3;
+Chart.defaults.elements.bar.hoverBorderColor='#fff';
+Chart.defaults.elements.point.radius=3;
+Chart.defaults.elements.point.hoverRadius=7;
+const CATS=[['Medicamentos','#dd6b20'],['Assistência de Enfermagem','#07877b'],['Atendimento Médico','#558b2f'],['Coleta de Exames','#c58a00'],['Infecção e Biossegurança','#d93657'],['Atendimento da Recepção','#8346ad'],['Equipamento e estrutura','#667085'],['Outros','#425bd5']];
+const COLOR=Object.fromEntries(CATS), CORE=CATS.slice(0,6).map(c=>c[0]);
+const CHART_COLORS=CATS.map(([,color])=>color);
+const LS='upa_indicadores_v1';
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/_/g,' ').trim().replace(/\s+/g,' ');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=d=>d?d.split('-').reverse().join('/'):'';
+const localDateISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function last30DateRange(now=new Date()){const end=new Date(now.getFullYear(),now.getMonth(),now.getDate()),start=new Date(end);start.setDate(start.getDate()-29);return {from:localDateISO(start),to:localDateISO(end)}}
+let parentEventsActive=window.parent!==window;
+let parentEventsRowCount=null;
+let parentEventsTable='eventos_adversos';
+
+const DEMO=[['2026-10-15','Dia A','Sala de Emergência','Atendimento Médico'],['2026-10-19','Dia B','Sala de Procedimento (Sutura)','Infecção e biossegurança'],['2026-10-19','Dia A','Sala Amarela Masculina','Equipamento e estrutura'],['2026-10-20','Noite B','Farmácia','Equipamento e estrutura'],['2026-10-18','Não identificado','Consultório Médico','Atendimento Médico'],['2026-10-21','Noite A','Consultório medico','Medicamentos'],['2026-10-21','Noite A','Pediatria','Medicamentos'],['2026-10-20','Noite A','Sala Amarela Feminina','Assistência de Enfermagem'],['2026-10-20','Noite A','Sala Amarela Feminina','Assistência de Enfermagem'],['2026-10-23','Noite A','Sala de Medicação','Medicamentos'],['2026-10-23','Semanal','Cadeira de rodas','Equipamento e estrutura']]
+ .map((r,i)=>({ts:'demo'+i,d:r[0],turno:r[1],setor:r[2],tipo:cat(r[3]),src:'Exemplo'}));
+
+function cat(v){const n=norm(v);
+ if(n.includes('medicament'))return CATS[0][0]; if(n.includes('enfermagem'))return CATS[1][0];
+ if(n.includes('recep'))return CATS[5][0]; if(n.includes('coleta')||n.includes('exame'))return CATS[3][0];
+ if(n.includes('infec')||n.includes('biosseg'))return CATS[4][0]; if(n.includes('equip')||n.includes('estrut'))return CATS[6][0];
+ if(n.includes('medico'))return CATS[2][0]; return CATS[7][0];}
+
+/* ---------- armazenamento ---------- */
+let S={cfg:{url:'',key:'',table:'eventos_adversos',tableSat:'pesquisa_satisfacao'},imports:{},sat:{}}, SB=[];
+try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x)S={...S,...x}}catch(e){}
+S.cfg={url:'',key:'',table:'eventos_adversos',tableSat:'pesquisa_satisfacao',...(S.cfg||{})};
+if(S.cfg.table==='form_responses')S.cfg.table='eventos_adversos';
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){$('msg').textContent='Não foi possível salvar no navegador (armazenamento cheio ou bloqueado).'}};
+async function fetchAllSupabaseRows(table,c){
+ const rows=[],pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  const params=new URLSearchParams({select:'*',order:'id.asc',limit:String(pageSize),offset:String(offset)});
+  const response=await fetch(`${c.url.replace(/\/$/,'')}/rest/v1/${encodeURIComponent(table)}?${params}`,{
+   headers:{apikey:c.key,Authorization:'Bearer '+c.key},cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const page=await response.json();
+  if(!Array.isArray(page))throw new Error('Resposta inválida do Supabase.');
+  rows.push(...page);
+  if(page.length<pageSize)return rows;
+ }}
+const notifyParentSatisfactionTable=()=>{
+ if(window.parent!==window)window.parent.postMessage({type:'fluxo-upa:satisfaction:configure',table:S.cfg.tableSat||'pesquisa_satisfacao'},location.origin)};
+const notifyParentEventsTable=()=>{
+ if(window.parent!==window)window.parent.postMessage({type:'fluxo-upa:events:configure',table:S.cfg.table||'eventos_adversos'},location.origin)};
+
+/* ---------- leitura de linhas -> registros ---------- */
+const setorLabels={};
+function pick(row,test){for(const k of Object.keys(row)){if(test(norm(k)))return row[k]}return ''}
+function toISO(v){let d=null;
+ if(v instanceof Date&&!isNaN(v))d=new Date(v.getTime()+12*36e5);
+ else if(typeof v==='number'&&v>20000)d=new Date(Math.round((v-25569)*864e5)+12*36e5);
+ else if(typeof v==='string'&&v.trim()){
+  const s=v.trim(),iso=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
+  if(iso)return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const br=s.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+  if(br)return `${br[3]}-${String(+br[2]).padStart(2,'0')}-${String(+br[1]).padStart(2,'0')}`;
+  const pt=norm(s).match(/\b(\d{1,2}) de ([a-z]+) de (\d{4})\b/);
+  const months={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+  if(pt&&months[pt[2]])return `${pt[3]}-${String(months[pt[2]]).padStart(2,'0')}-${String(+pt[1]).padStart(2,'0')}`;
+  d=new Date(s)}
+ if(!d||isNaN(d))return '';
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function setorName(s){s=String(s).trim().replace(/\s+/g,' ');const k=norm(s);
+ if(!setorLabels[k])setorLabels[k]=s.charAt(0).toUpperCase()+s.slice(1);return setorLabels[k]}
+function toRecords(rows,src){const out=[];
+ for(const r of rows){
+  const setor=pick(r,k=>k.includes('setor')), tipo=pick(r,k=>k.includes('tipo'));
+  if(!String(setor).trim()||!String(tipo).trim())continue;
+  const carimbo=pick(r,k=>k.includes('carimbo')),timestamp=pick(r,k=>k==='timestamp');
+  const createdAt=pick(r,k=>k==='created at');
+  const ocorrencia=pick(r,k=>/^data(?: (?:da|do|de))? (ocorr|incid)/.test(k));
+  const ts=carimbo||timestamp||createdAt;
+  const falha=pick(r,k=>k.includes('falha medicacao'));
+  const d=toISO(carimbo)||toISO(timestamp)||toISO(ocorrencia)||toISO(createdAt);
+  out.push({ts:String(ts instanceof Date?ts.toISOString():ts),d,turno:String(pick(r,k=>k.includes('turno'))||'Não informado').trim(),setor:setorName(setor),tipo:cat(tipo),falha:String(falha??'').trim(),src});}
+ return out}
+
+/* ---------- Excel ---------- */
+async function importFileEv(f){
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+ for(const name of wb.SheetNames){
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+  const h=a.findIndex(r=>r.some(c=>norm(c).includes('setor'))&&r.some(c=>norm(c).includes('tipo')));
+  if(h<0)continue;
+  const rows=a.slice(h+1).map(r=>Object.fromEntries(a[h].map((k,i)=>[String(k||'col'+i),r[i]])));
+  const recs=toRecords(rows,f.name);
+  if(recs.length){S.imports[f.name]=recs;persist();return recs.length}}
+ throw new Error('colunas "Setor" e "Tipo" não encontradas');}
+$('file').onchange=async e=>{
+ for(const f of e.target.files){try{const r=await importFile(f);$('msg').textContent=`${f.name}: ${r.n} ${r.tipo==='ev'?'notificações':'respostas da pesquisa'} extraídas e salvas.`;if(r.tipo==='sat')showTab('sat')}
+  catch(err){$('msg').textContent=`${f.name}: ${err.message}`}}
+ e.target.value='';render()};
+
+/* ---------- Supabase ---------- */
+async function sync(){const c=S.cfg;if(parentEventsActive||!c.url||!c.key)return;
+ try{SB=toRecords(await fetchAllSupabaseRows(c.table||'eventos_adversos',c),'Supabase');$('msg').textContent=`Supabase: ${SB.length} notificações (${new Date().toLocaleTimeString('pt-BR')}).`}
+ catch(e){$('msg').textContent='Erro no Supabase: '+e.message}
+ render()}
+$('bSave').onclick=()=>{S.cfg={url:$('sbUrl').value.trim(),key:$('sbKey').value.trim(),table:$('sbTab').value.trim()||'eventos_adversos',tableSat:$('sbTabS').value.trim()||'pesquisa_satisfacao'};persist();sync();notifyParentEventsTable();notifyParentSatisfactionTable()};
+$('bSync').onclick=()=>window.location.reload();
+
+/* ---------- dados + filtros ---------- */
+let DATA=[],F={tipo:null,setor:null,turno:null,from:'',to:''},charts={},eventTablePage=1;
+const EVENT_TABLE_PAGE_SIZE=25;
+function build(){const seen=new Set(),all=[...SB,...Object.values(S.imports).flat()],out=[];
+ for(const r of all){const k=[r.ts||r.d,norm(r.setor),r.tipo,r.turno].join('|');if(!seen.has(k)){seen.add(k);out.push(r)}}
+ if(out.length){$('demo').hidden=true;return out}
+ if(parentEventsActive){
+  $('demo').hidden=parentEventsRowCount===null||parentEventsRowCount>0;
+  if(parentEventsRowCount===0){$('demo').textContent=`A tabela "${parentEventsTable}" ainda não tem registros no Supabase.`}
+  else if(parentEventsRowCount>0){$('demo').textContent=`Foram encontradas ${parentEventsRowCount} linhas no Supabase, mas as colunas Setor e Tipo não foram reconhecidas.`}
+  return []}
+ $('demo').hidden=false;$('demo').textContent='Mostrando dados de exemplo. Conecte o Supabase para ver os dados reais.';return DEMO}
+const filt=ign=>DATA.filter(r=>(ign==='tipo'||!F.tipo||r.tipo===F.tipo)&&(!F.setor||r.setor===F.setor)&&(!F.turno||r.turno===F.turno)&&(!F.from||r.d>=F.from)&&(!F.to||r.d<=F.to));
+const tally=(a,k)=>Object.entries(a.reduce((m,r)=>(m[r[k]]=(m[r[k]]||0)+1,m),{})).sort((x,y)=>y[1]-x[1]);
+const tog=(k,v)=>{F[k]=F[k]===v?null:v;eventTablePage=1;render()};
+
+function mk(id,type,opt){charts[id]=new Chart($(id),{type,data:{labels:[],datasets:[{data:[]}]},options:{maintainAspectRatio:false,...opt}})}
+function setChart(id,labels,data,colors,label){const c=charts[id];c.data.labels=labels;c.data.datasets[0].data=data;c.data.datasets[0].label=label||'Notificações';
+ if(colors)c.data.datasets[0].backgroundColor=colors;c.update()}
+
+function render(){
+ DATA=build();
+ const tur=[...new Set(DATA.map(r=>r.turno))].sort();
+ $('fTurno').innerHTML='<option value="">Todos</option>'+tur.map(t=>`<option ${F.turno===t?'selected':''}>${esc(t)}</option>`).join('');
+ const rows=filt(), tot=rows.length, tp=tally(rows,'tipo'), st=tally(rows,'setor');
+ const ds=rows.map(r=>r.d).filter(Boolean).sort();
+ $('kpis').innerHTML=[
+  ['Total de notificações',tot,ds.length?`${fmt(ds[0])} a ${fmt(ds[ds.length-1])}`:''],
+  ['Tipo mais frequente',tp[0]?tp[0][0]:'–',tp[0]?`${tp[0][1]} (${Math.round(tp[0][1]*100/tot)}%)`:''],
+  ['Setor com mais ocorrências',st[0]?st[0][0]:'–',st[0]?`${st[0][1]} notificações`:''],
+  ['Setores envolvidos',st.length,`${tp.length} tipos de ocorrência`]
+ ].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v" style="${isNaN(k[1])?'font-size:1.15rem;padding:.5rem 0':''}">${esc(k[1])}</div><div class="s">${esc(k[2])}</div></div>`).join('');
+
+ const base=filt('tipo'),bt=base.length;
+ $('causes').innerHTML=CORE.map(c=>{const n=base.filter(r=>r.tipo===c).length,p=bt?Math.round(n*100/bt):0;
+  return `<div class="card cause ${F.tipo===c?'on':''}" style="--cause-color:${COLOR[c]}" data-c="${esc(c)}"><div class="msg">${c}</div><div class="v">${n}</div><div class="s msg">${p}% do total</div><div class="bar"><i style="width:${p}%;background:${COLOR[c]}"></i></div></div>`}).join('');
+ document.querySelectorAll('.cause').forEach(e=>e.onclick=()=>tog('tipo',e.dataset.c));
+
+ if(F.tipo){const r=filt(),s=tally(r,'setor'),mx=s[0]?s[0][1]:1;
+  $('detail').innerHTML=`<h2>Causas abertas: ${esc(F.tipo)} — ${r.length} ocorrência(s) por setor</h2>`+(s.length?s.map(x=>`<div class="dl" data-s="${esc(x[0])}"><span>${esc(x[0])}</span><div class="bar" style="margin:0"><i style="width:${x[1]*100/mx}%;background:${COLOR[F.tipo]}"></i></div><b>${x[1]}</b></div>`).join(''):'<span class="msg">Sem registros.</span>')+`<div class="msg" style="margin-top:8px">Turnos: ${tally(r,'turno').map(([turno,total])=>`${esc(turno)}: ${total}`).join(' · ')}</div>`;
+  document.querySelectorAll('.dl').forEach(e=>e.onclick=()=>tog('setor',e.dataset.s))}
+ else $('detail').innerHTML='<span class="msg">Clique em uma categoria acima (ou no gráfico) para abrir as causas por setor e turno.</span>';
+
+ setChart('cTipo',tp.map(x=>x[0]),tp.map(x=>x[1]),tp.map(x=>COLOR[x[0]]));
+ const top=st.slice(0,10);setChart('cSetor',top.map(x=>x[0]),top.map(x=>x[1]),top.map((x,i)=>x[0]===F.setor?'#172b4d':CHART_COLORS[i%CHART_COLORS.length]));
+ const tt=tally(rows,'turno');setChart('cTurno',tt.map(x=>x[0]),tt.map(x=>x[1]),tt.map((x,i)=>x[0]===F.turno?'#172b4d':CHART_COLORS[i%CHART_COLORS.length]));
+ const dd=Object.entries(rows.reduce((m,r)=>(r.d&&(m[r.d]=(m[r.d]||0)+1),m),{})).sort();
+ setChart('cDia',dd.map(x=>fmt(x[0]).slice(0,5)),dd.map(x=>x[1]));
+
+ $('chips').innerHTML=['tipo','setor','turno'].filter(k=>F[k]).map(k=>`<span class="chip" data-k="${k}">${esc(F[k])} ✕</span>`).join('');
+ document.querySelectorAll('.chip').forEach(e=>e.onclick=()=>tog(e.dataset.k,F[e.dataset.k]));
+
+ const hasCustomDate=Boolean(F.from||F.to),recentRange=last30DateRange();
+ const notificationRows=(hasCustomDate?rows:rows.filter(r=>r.d&&r.d>=recentRange.from&&r.d<=recentRange.to)).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||(b.ts||'').localeCompare(a.ts||''));
+ const eventPageCount=Math.max(1,Math.ceil(notificationRows.length/EVENT_TABLE_PAGE_SIZE));
+ eventTablePage=Math.min(eventTablePage,eventPageCount);
+ const eventPageStart=(eventTablePage-1)*EVENT_TABLE_PAGE_SIZE,eventPageRows=notificationRows.slice(eventPageStart,eventPageStart+EVENT_TABLE_PAGE_SIZE);
+ const eventTablePeriod=hasCustomDate?`${F.from?fmt(F.from):'Desde o início'} a ${F.to?fmt(F.to):'até hoje'}`:`${fmt(recentRange.from)} a ${fmt(recentRange.to)} (últimos 30 dias)`;
+ const eventFilters=[F.tipo&&`Tipo: ${F.tipo}`,F.setor&&`Setor: ${F.setor}`,F.turno&&`Turno: ${F.turno}`].filter(Boolean);
+ $('eventTableInfo').textContent=`${eventTablePeriod} · ${notificationRows.length} notificações · Filtros: ${eventFilters.join(' · ')||'nenhum adicional'}`;
+ $('tbl').innerHTML='<tr><th>Data</th><th>Turno</th><th>Setor</th><th>Tipo</th><th>Falha de medicação</th></tr>'+
+  (eventPageRows.length?eventPageRows.map(r=>`<tr><td data-label="Data">${esc(fmt(r.d)||'—')}</td><td data-label="Turno">${esc(r.turno)}</td><td data-label="Setor">${esc(r.setor)}</td><td data-label="Tipo"><span class="dot" style="background:${COLOR[r.tipo]}"></span>${esc(r.tipo)}</td><td data-label="Falha de medicação">${esc(r.falha||'—')}</td></tr>`).join(''):'<tr><td colspan="5" data-label="Resultado" class="msg">Nenhuma notificação corresponde aos filtros.</td></tr>');
+ $('eventTablePageInfo').textContent=`Página ${eventTablePage} de ${eventPageCount} · ${notificationRows.length} notificações`;
+ $('eventTablePrev').disabled=eventTablePage<=1;$('eventTableNext').disabled=eventTablePage>=eventPageCount;
+
+ const names=Object.keys(S.imports);
+ const eventSourceTable=parentEventsActive?parentEventsTable:S.cfg.table||'eventos_adversos';
+ $('srcs').innerHTML=(SB.length?`<div class="src"><span>Supabase · public.${esc(eventSourceTable)} — ${SB.length} registros</span></div>`:'')+
+  names.map(n=>`<div class="src"><span>📄 ${esc(n)} — ${S.imports[n].length} registros</span><button class="btn d" data-f="${esc(n)}">Remover</button></div>`).join('');
+ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{delete S.imports[b.dataset.f];persist();render()});
+ renderSrcsSat();if(!$('tabSat').hidden)renderSat();
+}
+
+/* ========== PESQUISA DE SATISFAÇÃO ========== */
+S.sat=S.sat||{};let SBS=[],FS={quem:null,per:null,servico:null,nota:null,from:'',to:''},SD=[],MAPTXT='',satTablePage=1;
+const SAT_TABLE_PAGE_SIZE=25;
+let parentSatisfactionActive=false,parentSatisfactionRowCount=null,parentSatisfactionTable='pesquisa_satisfacao';
+const SERV=['Recepção','Enfermagem','Médico','Copa','Limpeza e organização'];
+const SKEY=[['recep','Recepção'],['enferm','Enfermagem'],['medic','Médico'],['copa','Copa'],['limpez','Limpeza e organização'],['organiza','Limpeza e organização']];
+const SC=['Ótimo','Bom','Regular','Ruim'],SCOL={'Ótimo':'#00833e','Bom':'#7bc043','Regular':'#f0a202','Ruim':'#e8590c'};
+const pc=x=>(Math.round(x*10)/10).toString().replace('.',',')+'%';
+function nota(v){const n=norm(v);if(!n)return null;
+ if(n.includes('nao utiliz')||n.includes('nao se aplica'))return 'NU';
+ if(n.includes('otim')||n.includes('excelente')||n.includes('muito bom'))return 'Ótimo';
+ if(n.includes('pessim')||n.includes('muito ruim'))return 'Ruim';
+ if(n.includes('ruim'))return 'Ruim';if(n.includes('regular'))return 'Regular';if(n.includes('bom'))return 'Bom';return null}
+function perName(v,carimbo){const n=norm(v);
+ if(n.includes('dia e noite'))return 'Dia e noite';if(n.includes('noite'))return 'Noite (19h às 7h)';if(n.includes('dia'))return 'Dia (7h às 19h)';
+ if(n&&n!=='null'&&!n.includes('nao informado')&&n!=='n/a')return String(v).trim();
+ let hour,minute;
+ if(carimbo instanceof Date&&!isNaN(carimbo)){hour=carimbo.getHours();minute=carimbo.getMinutes()}
+ else{const match=String(carimbo??'').match(/(?:T|\s)(\d{1,2}):(\d{2})/);if(match){hour=Number(match[1]);minute=Number(match[2])}}
+ if(Number.isInteger(hour)&&hour>=0&&hour<=23&&Number.isInteger(minute)&&minute>=0&&minute<=59)return hour>=7&&hour<19?'Dia (7h às 19h)':'Noite (19h às 7h)';
+ return 'Não informado'}
+function horaName(v){if(v instanceof Date&&!isNaN(v))return String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0');
+ const match=String(v??'').match(/(?:T|\s)(\d{1,2}):(\d{2})/);if(!match)return '';
+ const hour=Number(match[1]),minute=Number(match[2]);return hour<=23&&minute<=59?String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'):''}
+function satMap(keys){const map={},rest=[];let geral=null,pos=false;
+ for(const k of keys){const n=norm(k);
+  const direct={'atendimento recepcao':'Recepção','enfermagem':'Enfermagem','medico':'Médico','copa':'Copa','limpeza organizacao':'Limpeza e organização'}[n];
+  if(direct){if(!map[direct])map[direct]=k;continue}
+  if(!n.includes('avalia'))continue;
+  const tail=(String(k).match(/\[([^\]]+)\]\s*$/)||[])[1],t=norm(tail||n);
+  if(t.includes('geral')){geral=k;continue}
+  const hit=SKEY.find(x=>t.includes(x[0]));
+  if(hit&&!map[hit[1]])map[hit[1]]=k;else rest.push(k)}
+ SERV.filter(s=>!map[s]).forEach((s,i)=>{if(rest[i]){map[s]=rest[i];pos=true}});
+ return {map,geral,pos}}
+function mapText(m){return '· colunas lidas: '+Object.keys(m.map).join(', ')+(m.geral?' + pergunta geral':'')+(m.pos?' (identificadas pela ordem das colunas)':'')}
+function satRows(rows,m,src){const out=[];
+ for(const r of rows){const n={};let any=false;
+  for(const s in m.map){const v=nota(r[m.map[s]]);if(v){n[s]=v;any=true}}
+  const g=m.geral?nota(r[m.geral]):null;if(g)any=true;if(!any)continue;
+  const carimbo=pick(r,k=>k.includes('carimbo')),ts=carimbo||pick(r,k=>k==='created at'||k==='timestamp')||pick(r,k=>k==='data'),q=norm(pick(r,k=>k.startsWith('voce e')));
+  const comentario=pick(r,k=>k==='elogio sugestao reclamacao');
+  out.push({ts:String(ts instanceof Date?ts.toISOString():ts),d:toISO(ts),hora:horaName(carimbo),comentario:String(comentario??'').trim(),quem:q.includes('acompanh')?'Acompanhante':q.includes('pacient')?'Paciente':'Não informado',per:perName(pick(r,k=>k.includes('periodo')),carimbo),n,g,src})}
+ return out}
+function satFromRows(rows,src){if(!rows.length)return[];const m=satMap(Object.keys(rows[0]));MAPTXT=mapText(m);return satRows(rows,m,src)}
+async function importFileSat(f){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+ for(const name of wb.SheetNames){const a=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+  const h=a.findIndex(r=>r.some(c=>norm(c).includes('avalia')));if(h<0)continue;
+  const sk={},keys=a[h].map((k,i)=>{k=String(k||'col'+i);sk[k]=(sk[k]||0)+1;return sk[k]>1?k+' #'+sk[k]:k});
+  const rows=a.slice(h+1).map(r=>Object.fromEntries(keys.map((k,i)=>[k,r[i]])));
+  const m=satMap(keys);MAPTXT=mapText(m);const recs=satRows(rows,m,f.name);
+  if(recs.length){S.sat[f.name]=recs;persist();return recs.length}}
+ throw new Error('colunas não reconhecidas (nem eventos adversos, nem pesquisa de satisfação)')}
+async function importFile(f){try{return {tipo:'ev',n:await importFileEv(f)}}catch(e){return {tipo:'sat',n:await importFileSat(f)}}}
+async function syncSat(){const c=S.cfg;if(parentSatisfactionActive||!c.url||!c.key)return;
+ try{SBS=satFromRows(await fetchAllSupabaseRows(c.tableSat||'pesquisa_satisfacao',c),'Supabase');$('msg').textContent+=` · Satisfação: ${SBS.length} respostas.`}
+ catch(e){$('msg').textContent+=' · Erro (satisfação): '+e.message}
+ render()}
+async function syncAll(){await sync();await syncSat()}
+function renderSrcsSat(){$('srcsSat').innerHTML=(SBS.length?`<div class="src"><span>Supabase (satisfação) — ${SBS.length} respostas</span></div>`:'')+
+ Object.keys(S.sat).map(n=>`<div class="src"><span>📋 ${esc(n)} — ${S.sat[n].length} respostas (satisfação)</span><button class="btn d" data-fs="${esc(n)}">Remover</button></div>`).join('');
+ document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{delete S.sat[b.dataset.fs];persist();render()})}
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==window.parent)return;
+ if(event.data?.type==='fluxo-upa:events:data'){
+  parentEventsActive=true;
+  parentEventsRowCount=Number(event.data.rowCount)||0;
+  parentEventsTable=String(event.data.table||parentEventsTable);
+  SB=toRecords(Array.isArray(event.data.rows)?event.data.rows:[],'Supabase');
+  render();
+ }else if(event.data?.type==='fluxo-upa:events:request-config'){
+  notifyParentEventsTable();
+ }else if(event.data?.type==='fluxo-upa:events:status'){
+  parentEventsActive=true;
+  const message=String(event.data.message||'');
+  const status=$('eventsSyncStatus');
+  status.hidden=!message;
+  status.className=event.data.error?'warn':'msg';
+  status.textContent=message;
+ }else if(event.data?.type==='fluxo-upa:satisfaction:request-config'){
+  parentSatisfactionActive=true;
+  $('satDemo').hidden=true;
+  $('satSyncStatus').className='msg';
+  $('satSyncStatus').hidden=false;
+  $('satSyncStatus').textContent='Conectando à pesquisa de satisfação no Supabase...';
+  notifyParentSatisfactionTable();
+ }else if(event.data?.type==='fluxo-upa:satisfaction:data'){
+  parentSatisfactionActive=true;
+  parentSatisfactionRowCount=Number(event.data.rowCount)||0;
+  parentSatisfactionTable=String(event.data.table||parentSatisfactionTable);
+  SBS=satFromRows(Array.isArray(event.data.rows)?event.data.rows:[],'Supabase');
+  renderSrcsSat();
+  if(!$('tabSat').hidden)renderSat();
+ }else if(event.data?.type==='fluxo-upa:satisfaction:status'){
+  const message=String(event.data.message||'');
+  $('satSyncStatus').className=/^(Erro|O nome da tabela|Supabase não está configurado)/.test(message)?'warn':'msg';
+  $('satSyncStatus').hidden=!message;
+  $('satSyncStatus').textContent=message;
+ }
+});
+
+const SDEMO=(()=>{const P={N:'Noite (19h às 7h)',D:'Dia (7h às 19h)',A:'Dia e noite'},V={O:'Ótimo',B:'Bom',R:'Regular',U:'NU'};
+ const LIMPEZA_DEMO=['Bom','Ótimo','Ótimo','Bom','Ótimo','Ótimo','Ótimo','Bom','Ótimo','Regular','Bom','Bom','Ótimo','Bom','Bom','Bom','Bom','Regular','Ótimo'];
+ return ['PNBBBB','PDOOOO','ADOOOO','PDBBBB','ADOOOO','PDBBOB','PNOOBU','PNOOBU','AAOOOO','AARBBR','PABBBB','PAOOOR','PAOOOR','ADBBBB','AABBBB','AABOBO','PABOBO','ANBROO','PNOOOO']
+ .map((s,i)=>({ts:'sd'+i,d:i?i<11?'2026-10-30':'2026-10-31':'2026-10-29',quem:s[0]=='P'?'Paciente':'Acompanhante',per:P[s[1]],n:{...Object.fromEntries(['Recepção','Enfermagem','Médico','Copa'].map((x,j)=>[x,V[s[2+j]]])),'Limpeza e organização':LIMPEZA_DEMO[i]},g:null,src:'Exemplo'}))})();
+function dist(vs){const c={};SC.forEach(x=>c[x]=0);let nu=0;vs.forEach(v=>{if(v==='NU')nu++;else if(v&&c[v]!==undefined)c[v]++});
+ const t=SC.reduce((a,x)=>a+c[x],0);return {c,t,nu,p:x=>t?c[x]*100/t:0,sat:t?(c['Ótimo']+c.Bom)*100/t:0}}
+const togS=(k,v)=>{FS[k]=FS[k]===v?null:v;satTablePage=1;renderSat()};
+function initSat(){if(charts.cSatG)return;
+ mk('cSatG','doughnut',{plugins:{legend:{position:'right',onClick:(e,item,legend)=>{const nota=legend.chart.data.labels[item.index];if(SC.includes(nota))togS('nota',nota)}},tooltip:{callbacks:{label:c=>`${c.label}: ${pc(c.parsed)}`}}},onClick:(e,l,ch)=>{if(l.length)togS('nota',ch.data.labels[l[0].index])},onHover:(e,l)=>{e.native.target.style.cursor=l.length?'pointer':'default'}});
+ mk('cSatS','bar',{indexAxis:'y',scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+'%'}},y:{stacked:true}},plugins:{legend:{onClick:(e,item,legend)=>{const nota=legend.chart.data.datasets[item.datasetIndex].label;if(SC.includes(nota))togS('nota',nota)}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${pc(c.parsed.x)}`}}},onClick:(e,l,ch)=>{if(l.length){const el=l[0],service=ch.data.labels[el.index],nota=ch.data.datasets[el.datasetIndex].label;if(SERV.includes(service))FS.servico=service;if(SC.includes(nota))FS.nota=FS.nota===nota?null:nota;renderSat()}},onHover:(e,l)=>{e.native.target.style.cursor=l.length?'pointer':'default'}});
+ mk('cQuem','doughnut',{plugins:{legend:{position:'right'}},onClick:(e,l,ch)=>{if(l.length)togS('quem',ch.data.labels[l[0].index])}});
+ mk('cPer','bar',{plugins:{legend:{display:false}},onClick:(e,l,ch)=>{if(l.length)togS('per',ch.data.labels[l[0].index])}})}
+function renderSat(){initSat();
+ const seen=new Set(),all=[...SBS,...Object.values(S.sat).flat()];SD=[];
+ for(const r of all){const k=[r.ts||r.d,r.quem,r.per,JSON.stringify(r.n),r.comentario].join('|');if(!seen.has(k)){seen.add(k);SD.push(r)}}
+ const demo=!SD.length,waitingForParent=parentSatisfactionActive&&parentSatisfactionRowCount===null;
+ const standaloneWithoutConnection=window.parent===window&&(!S.cfg.url||!S.cfg.key);
+ if(demo&&!standaloneWithoutConnection)SD=SDEMO;$('satDemo').hidden=!demo||waitingForParent;$('mapTxt').textContent=demo?'':MAPTXT;
+ if(demo&&parentSatisfactionActive){
+  $('satDemo').textContent=parentSatisfactionRowCount===0
+   ?`A tabela "${parentSatisfactionTable}" ainda não tem respostas; exibindo dados de exemplo.`
+   :parentSatisfactionRowCount>0
+    ?`Encontradas ${parentSatisfactionRowCount} linhas no Supabase, mas as colunas de avaliação não foram reconhecidas. Exibindo dados de exemplo.`
+    :'Carregando a tabela de satisfação do Supabase; exibindo dados de exemplo enquanto isso.';
+ }else if(demo&&standaloneWithoutConnection){
+  $('satDemo').className='msg';
+  $('satDemo').innerHTML='Este arquivo foi aberto fora do portal e não tem a sessão do Supabase. Abra os indicadores pelo <a href="http://127.0.0.1:5173/#/indicadores">portal local</a> após iniciar o servidor e entrar.';
+ }else if(demo){
+  $('satDemo').className='warn';
+  $('satDemo').textContent='Mostrando dados de exemplo da pesquisa de satisfação (5 serviços). Conecte o Supabase para ver os dados reais.';
+ }
+ const opt=(id,k,vals)=>{$(id).innerHTML='<option value="">Todos</option>'+vals.map(v=>`<option ${FS[k]===v?'selected':''}>${esc(v)}</option>`).join('')};
+ opt('sQuem','quem',[...new Set(SD.map(r=>r.quem))].sort());opt('sPer','per',[...new Set(SD.map(r=>r.per))].sort());
+ const contextRows=SD.filter(r=>(!FS.quem||r.quem===FS.quem)&&(!FS.per||r.per===FS.per)&&(!FS.from||r.d>=FS.from)&&(!FS.to||r.d<=FS.to));
+ const contextG=dist(contextRows.map(r=>r.g).filter(Boolean)),contextUseCol=contextG.t>0;
+ const matchesNota=r=>!FS.nota||(FS.servico?r.n[FS.servico]===FS.nota:r.g===FS.nota||Object.values(r.n).includes(FS.nota));
+ const rows=contextRows.filter(matchesNota);
+ const D={};SERV.forEach(s=>D[s]=dist(rows.map(r=>r.n[s])));
+ const gv=rows.map(r=>r.g).filter(Boolean),useCol=gv.length>0;
+ const dg=FS.servico?D[FS.servico]:dist(useCol?gv:rows.flatMap(r=>Object.values(r.n)));
+ const donutDist=FS.servico?dist(contextRows.map(r=>r.n[FS.servico])):contextUseCol?contextG:dist(contextRows.flatMap(r=>Object.values(r.n)));
+ const chartRows=FS.servico?rows.filter(r=>r.n[FS.servico]&&r.n[FS.servico]!=='NU'):rows;
+ const detailedRows=chartRows.flatMap(r=>SERV.filter(s=>(!FS.servico||FS.servico===s)&&(!FS.nota||r.n[s]===FS.nota)&&r.n[s]&&r.n[s]!=='NU').map(s=>({r,s}))).sort((a,b)=>(b.r.d||'').localeCompare(a.r.d||'')||(b.r.hora||'').localeCompare(a.r.hora||''));
+ const hasCustomDate=Boolean(FS.from||FS.to),recentRange=last30DateRange();
+ const tableRows=hasCustomDate?detailedRows:detailedRows.filter(({r})=>r.d&&r.d>=recentRange.from&&r.d<=recentRange.to);
+ const pageCount=Math.max(1,Math.ceil(tableRows.length/SAT_TABLE_PAGE_SIZE));
+ satTablePage=Math.min(satTablePage,pageCount);
+ const pageStart=(satTablePage-1)*SAT_TABLE_PAGE_SIZE,pageRows=tableRows.slice(pageStart,pageStart+SAT_TABLE_PAGE_SIZE);
+ const tablePeriod=hasCustomDate?`${FS.from?fmt(FS.from):'Desde o início'} a ${FS.to?fmt(FS.to):'até hoje'}`:`${fmt(recentRange.from)} a ${fmt(recentRange.to)} (últimos 30 dias)`;
+ const tableFilters=[FS.quem&&`Respondente: ${FS.quem}`,FS.per&&`Período: ${FS.per}`,FS.servico&&`Setor: ${FS.servico}`,FS.nota&&`Avaliação: ${FS.nota}`].filter(Boolean);
+ $('satTableInfo').textContent=`${tablePeriod} · ${tableRows.length} avaliações · Filtros: ${tableFilters.join(' · ')||'nenhum adicional'}`;
+ $('satTbl').innerHTML='<tr><th>Data</th><th>Horário</th><th>Setor</th><th>Avaliação</th><th>Comentário</th></tr>'+
+  (pageRows.length?pageRows.map(({r,s})=>`<tr><td data-label="Data">${esc(fmt(r.d)||'—')}</td><td data-label="Horário">${esc(r.hora||'—')}</td><td data-label="Setor">${esc(s)}</td><td data-label="Avaliação"><span class="dot" style="background:${SCOL[r.n[s]]}"></span>${esc(r.n[s])}</td><td data-label="Comentário">${esc(r.comentario||'—')}</td></tr>`).join(''):'<tr><td colspan="5" data-label="Resultado" class="msg">Nenhuma avaliação corresponde aos filtros.</td></tr>');
+ $('satTablePageInfo').textContent=`Página ${satTablePage} de ${pageCount} · ${tableRows.length} avaliações`;
+ $('satTablePrev').disabled=satTablePage<=1;$('satTableNext').disabled=satTablePage>=pageCount;
+ const pac=chartRows.filter(r=>r.quem==='Paciente').length,acp=chartRows.filter(r=>r.quem==='Acompanhante').length;
+ const col=v=>v>=80?'#16803c':v>=60?'#b77900':'#d93657',bad=dg.p('Regular')+dg.p('Ruim');
+ $('sKpis').innerHTML=[[FS.servico?`Satisfação: ${FS.servico}`:'Satisfação geral (Ótimo + Bom)',pc(dg.sat),FS.servico?'Ótimo + Bom':useCol?'pergunta "no geral"':'média de todos os serviços avaliados',col(dg.sat)],
+  [FS.servico?'Avaliações':'Respostas',chartRows.length,`${pac} pacientes · ${acp} acompanhantes`,''],['Avaliação "Ótimo"',pc(dg.p('Ótimo')),`${dg.c['Ótimo']} de ${dg.t} avaliações`,''],
+  ['Pontos de atenção',pc(bad),'Regular ou Ruim',bad>20?'#d93657':'']]
+  .map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v" style="color:${k[3]}">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+ $('satOverallTitle').textContent=`${FS.servico?`Avaliação de ${FS.servico}`:'Avaliação geral do atendimento'} (%)${FS.nota?` · filtro: ${FS.nota}`:''}`;
+ const activeFilters=[FS.servico,FS.nota].filter(Boolean);
+ $('satServiceFilter').innerHTML=activeFilters.length?`Gráficos filtrados: ${activeFilters.map(esc).join(' · ')} <button id="clearSatChartFilters" type="button" class="btn" style="padding:2px 6px;font-size:.75rem">Limpar filtro</button>`:'Clique em um cartão ou em uma avaliação para filtrar os gráficos.';
+ if(activeFilters.length)$('clearSatChartFilters').onclick=()=>{FS.servico=null;FS.nota=null;satTablePage=1;renderSat()};
+ $('sServ').innerHTML=SERV.map(s=>{const d=D[s],selected=FS.servico===s,attrs=`role="button" tabindex="0" aria-pressed="${selected}" data-service="${esc(s)}"`;
+  if(!d.t)return `<div class="card sc ${selected?'selected':''}" ${attrs} style="border-color:var(--bd)"><div class="msg">${s}</div><div class="s msg">Sem dados nesta pesquisa</div></div>`;
+  return `<div class="card sc ${selected?'selected':''}" ${attrs} style="border-color:${selected?'var(--header)':col(d.sat)}"><div class="msg">${s}</div><div class="v">${pc(d.sat)}</div><div class="s msg">satisfeitos (Ótimo + Bom)</div><div class="sb">${SC.map(x=>`<i style="width:${d.p(x)}%;background:${SCOL[x]}" title="${x}: ${pc(d.p(x))}"></i>`).join('')}</div><div class="s msg">${SC.map(x=>`${x} ${pc(d.p(x))}`).join(' · ')}</div><div class="s msg">${d.t} avaliações${d.nu?` · ${d.nu} não utilizaram`:''}</div></div>`}).join('');
+ document.querySelectorAll('.sc[data-service]').forEach(card=>{const toggle=()=>togS('servico',card.dataset.service);card.onclick=toggle;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}}});
+ let c=charts.cSatG;c.data.labels=SC;c.data.datasets[0].data=SC.map(x=>donutDist.p(x));c.data.datasets[0].backgroundColor=SC.map(x=>SCOL[x]);c.data.datasets[0].offset=SC.map(x=>FS.nota===x?10:0);c.data.datasets[0].borderColor=SC.map(x=>FS.nota===x?'#172b4d':'#fff');c.data.datasets[0].borderWidth=SC.map(x=>FS.nota===x?3:2);c.update();
+ const sv=FS.servico?[[FS.servico,D[FS.servico]]]:[['Geral',dg],...SERV.filter(s=>D[s].t).map(s=>[s,D[s]])];
+ c=charts.cSatS;c.data.labels=sv.map(x=>x[0]);c.data.datasets=SC.map(x=>({label:x,backgroundColor:SCOL[x],data:sv.map(v=>v[1].p(x))}));c.update();
+ const q=tally(chartRows,'quem'),QC={Paciente:'#1c5ea8',Acompanhante:'#00833e'};
+ c=charts.cQuem;c.data.labels=q.map(x=>x[0]);c.data.datasets[0].data=q.map(x=>x[1]);c.data.datasets[0].backgroundColor=q.map(x=>QC[x[0]]||'#adb5bd');c.update();
+ const pe=tally(chartRows,'per'),PC={'Dia (7h às 19h)':'#f0a202','Noite (19h às 7h)':'#1c5ea8','Dia e noite':'#00833e'};
+ c=charts.cPer;c.data.labels=pe.map(x=>x[0]);c.data.datasets[0].data=pe.map(x=>x[1]);c.data.datasets[0].backgroundColor=pe.map(x=>PC[x[0]]||'#adb5bd');c.data.datasets[0].label='Respostas';c.update()}
+function showTab(t){$('tabEv').hidden=t!=='ev';$('tabSat').hidden=t!=='sat';$('tEv').classList.toggle('on',t==='ev');$('tSat').classList.toggle('on',t==='sat');if(t==='sat')renderSat()}
+$('sFrom').onchange=e=>{FS.from=e.target.value;satTablePage=1;renderSat()};$('sTo').onchange=e=>{FS.to=e.target.value;satTablePage=1;renderSat()};
+$('sQuem').onchange=e=>{FS.quem=e.target.value||null;satTablePage=1;renderSat()};$('sPer').onchange=e=>{FS.per=e.target.value||null;satTablePage=1;renderSat()};
+$('sClear').onclick=()=>{FS={quem:null,per:null,servico:null,nota:null,from:'',to:''};satTablePage=1;$('sFrom').value=$('sTo').value='';renderSat()};
+$('satTablePrev').onclick=()=>{if(satTablePage>1){satTablePage--;renderSat()}};
+$('satTableNext').onclick=()=>{satTablePage++;renderSat()};
+
+/* ---------- inicialização ---------- */
+const clickPick=(key,fn)=>(e,els,ch)=>{if(els.length)tog(key,fn?fn(ch,els[0].index):ch.data.labels[els[0].index])};
+const noLeg={plugins:{legend:{display:false}}};
+mk('cTipo','doughnut',{plugins:{legend:{position:'right',labels:{boxWidth:12,padding:8,font:{size:10}}}},onClick:clickPick('tipo')});
+mk('cSetor','bar',{indexAxis:'y',...noLeg,onClick:clickPick('setor')});
+mk('cTurno','bar',{...noLeg,onClick:clickPick('turno')});
+mk('cDia','line',{...noLeg,elements:{line:{borderColor:'#dd6b20',tension:.3},point:{backgroundColor:'#c58a00'}}});
+$('fFrom').onchange=e=>{F.from=e.target.value;eventTablePage=1;render()};$('fTo').onchange=e=>{F.to=e.target.value;eventTablePage=1;render()};
+$('fTurno').onchange=e=>{F.turno=e.target.value||null;eventTablePage=1;render()};
+$('bClear').onclick=()=>{F={tipo:null,setor:null,turno:null,from:'',to:''};eventTablePage=1;$('fFrom').value=$('fTo').value='';render()};
+$('eventTablePrev').onclick=()=>{if(eventTablePage>1){eventTablePage--;render()}};
+$('eventTableNext').onclick=()=>{eventTablePage++;render()};
+$('sbUrl').value=S.cfg.url;$('sbKey').value=S.cfg.key;$('sbTab').value=S.cfg.table;$('sbTabS').value=S.cfg.tableSat||'pesquisa_satisfacao';
+render();notifyParentEventsTable();syncAll();setInterval(syncAll,60000);
+</script>
+</body>
+</html>

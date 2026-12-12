@@ -10,14 +10,17 @@
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run prepare:legacy",
     "build": "vite build",
+    "test:security": "node --test tests/clinical-security.test.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "@supabase/supabase-js": "^2.81.1",
+    "chart.js": "4.6.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5",
-    "@supabase/supabase-js": "^2.81.1"
+    "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
     "vite": "^8.3.5"

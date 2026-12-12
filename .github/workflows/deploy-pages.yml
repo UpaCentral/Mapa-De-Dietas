@@ -28,9 +28,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Test clinical HTML escaping
+        run: npm run test:security
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
 
       - name: Validate Supabase build settings
         env:

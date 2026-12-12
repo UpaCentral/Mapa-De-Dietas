@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src 'self'; form-action 'self'; upgrade-insecure-requests">
+<title>Indicadores – Eventos Adversos | UPA 24h</title>
+<script src="vendor/chart.umd.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f1f4f8;--card:#fff;--tx:#1d2733;--mut:#6b7785;--bd:#dde3ea;--g:#087443;--b:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#1a222b;--tx:#e8edf2;--mut:#93a0ae;--bd:#2c3744}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:linear-gradient(100deg,var(--b),var(--g));color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header .brand{display:flex;align-items:center;gap:12px}
+header .brand img{width:48px;height:48px;object-fit:contain;padding:3px;border-radius:8px;background:#fff}
+h1{margin:0;font-size:1.3rem}header small{opacity:.88}
+main{max-width:1280px;margin:0 auto;padding:16px}
+.btn{border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;background:#fff;color:var(--b)}
+.btn.p{background:var(--g);color:#fff}.btn.d{background:#fde8e8;color:#b42318;padding:4px 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;align-items:end}
+.row label{font-size:.75rem;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+input,select{padding:7px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx)}
+.grid{display:grid;gap:12px;margin-bottom:12px}.k4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.k6{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.c2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.kpi .v{font-size:1.9rem;font-weight:700}.kpi .l{font-size:.75rem;color:var(--mut);text-transform:uppercase}.kpi .s{font-size:.8rem;color:var(--mut)}
+.cause{cursor:pointer;border-left:6px solid;transition:.15s}.cause:hover{transform:translateY(-2px)}
+.cause.on{box-shadow:0 0 0 2px var(--b)}.cause .v{font-size:1.6rem;font-weight:700}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%}
+.chip{display:inline-flex;gap:6px;background:var(--b);color:#fff;border-radius:99px;padding:3px 10px;font-size:.8rem;cursor:pointer}
+h2{font-size:.95rem;margin:0 0 8px}.ch{position:relative;height:290px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:7px;border-bottom:1px solid var(--bd)}
+th{color:var(--mut);font-size:.72rem;text-transform:uppercase}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.dl{display:grid;grid-template-columns:200px 1fr 36px;gap:8px;align-items:center;font-size:.85rem;margin:5px 0;cursor:pointer}
+.msg{font-size:.85rem;color:var(--mut)}.warn{background:#fff4d6;color:#7a5200;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:.85rem}
+details summary{cursor:pointer;font-weight:600}.src{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd);font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="assets/fucs-logo.jpg" alt="Logo FUCS">
+    <div><h1>Indicadores de Eventos Adversos</h1><small>Fluxo UPA Central · notificações do formulário</small></div>
+  </div>
+  <div>
+    <button class="btn" id="bSync">⟳ Atualizar</button>
+    <button class="btn" onclick="$('file').click()">⬆ Importar Excel</button>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" multiple hidden>
+  </div>
+</header>
+<main>
+  <div id="demo" class="warn" hidden>Mostrando dados de exemplo. Conecte o Supabase ou importe um Excel para ver os dados reais.</div>
+
+  <details class="card" style="margin-bottom:12px">
+    <summary>Fontes de dados (Supabase e arquivos importados)</summary>
+    <div class="row" style="margin-top:10px">
+      <label>URL do Supabase<input id="sbUrl" size="34" placeholder="https://xxxx.supabase.co"></label>
+      <label>Chave pública (anon)<input id="sbKey" size="34" type="password"></label>
+      <label>Tabela<input id="sbTab" size="18" placeholder="form_responses"></label>
+      <button class="btn p" id="bSave">Salvar e sincronizar</button>
+    </div>
+    <div id="srcs"></div><div class="msg" id="msg"></div>
+  </details>
+
+  <div class="card row">
+    <label>De<input type="date" id="fFrom"></label>
+    <label>Até<input type="date" id="fTo"></label>
+    <label>Turno<select id="fTurno"></select></label>
+    <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <button class="btn" style="border:1px solid var(--bd)" id="bClear">Limpar filtros</button>
+  </div>
+
+  <div class="grid k4" id="kpis"></div>
+  <h2>Causas por tipo de ocorrência <span class="msg">(clique para filtrar)</span></h2>
+  <div class="grid k6" id="causes"></div>
+  <div class="card" style="margin-bottom:12px" id="detail"></div>
+
+  <div class="grid c2">
+    <div class="card"><h2>Tipo da ocorrência</h2><div class="ch"><canvas id="cTipo"></canvas></div></div>
+    <div class="card"><h2>Setor do incidente</h2><div class="ch"><canvas id="cSetor"></canvas></div></div>
+    <div class="card"><h2>Turno da ocorrência</h2><div class="ch"><canvas id="cTurno"></canvas></div></div>
+    <div class="card"><h2>Evolução por dia</h2><div class="ch"><canvas id="cDia"></canvas></div></div>
+  </div>
+
+  <div class="card"><h2>Últimas notificações</h2><div style="overflow-x:auto"><table id="tbl"></table></div></div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CATS=[['Medicamentos','#e0457b'],['Assistência de Enfermagem','#1c5ea8'],['Atendimento Médico','#087443'],['Coleta de Exames','#f0a202'],['Infecção e Biossegurança','#d62828'],['Atendimento da Recepção','#7b61c9'],['Equipamento e estrutura','#6c757d'],['Outros','#adb5bd']];
+const COLOR=Object.fromEntries(CATS), CORE=CATS.slice(0,6).map(c=>c[0]);
+const LS='upa_indicadores_v1';
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/_/g,' ').trim().replace(/\s+/g,' ');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=d=>d?d.split('-').reverse().join('/'):'';
+
+const DEMO=[['2026-10-15','Dia A','Sala de Emergência','Atendimento Médico'],['2026-10-19','Dia B','Sala de Procedimento (Sutura)','Infecção e biossegurança'],['2026-10-19','Dia A','Sala Amarela Masculina','Equipamento e estrutura'],['2026-10-20','Noite B','Farmácia','Equipamento e estrutura'],['2026-10-18','Não identificado','Consultório Médico','Atendimento Médico'],['2026-10-21','Noite A','Consultório medico','Medicamentos'],['2026-10-21','Noite A','Pediatria','Medicamentos'],['2026-10-20','Noite A','Sala Amarela Feminina','Assistência de Enfermagem'],['2026-10-20','Noite A','Sala Amarela Feminina','Assistência de Enfermagem'],['2026-10-23','Noite A','Sala de Medicação','Medicamentos'],['2026-10-23','Semanal','Cadeira de rodas','Equipamento e estrutura']]
+ .map((r,i)=>({ts:'demo'+i,d:r[0],turno:r[1],setor:r[2],tipo:cat(r[3]),src:'Exemplo'}));
+
+function cat(v){const n=norm(v);
+ if(n.includes('medicament'))return CATS[0][0]; if(n.includes('enfermagem'))return CATS[1][0];
+ if(n.includes('recep'))return CATS[5][0]; if(n.includes('coleta')||n.includes('exame'))return CATS[3][0];
+ if(n.includes('infec')||n.includes('biosseg'))return CATS[4][0]; if(n.includes('equip')||n.includes('estrut'))return CATS[6][0];
+ if(n.includes('medico'))return CATS[2][0]; return CATS[7][0];}
+
+/* ---------- armazenamento ---------- */
+let S={cfg:{url:'',key:'',table:'form_responses'},imports:{}}, SB=[];
+try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x)S={...S,...x}}catch(e){}
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){$('msg').textContent='Não foi possível salvar no navegador (armazenamento cheio ou bloqueado).'}};
+
+/* ---------- leitura de linhas -> registros ---------- */
+const setorLabels={};
+function pick(row,test){for(const k of Object.keys(row)){if(test(norm(k)))return row[k]}return ''}
+function toISO(v){let d=null;
+ if(v instanceof Date&&!isNaN(v))d=new Date(v.getTime()+12*36e5);
+ else if(typeof v==='number'&&v>20000)d=new Date(Math.round((v-25569)*864e5)+12*36e5);
+ else if(typeof v==='string'&&v.trim()){const m=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  d=m?new Date(+m[3],+m[2]-1,+m[1],12):new Date(v)}
+ if(!d||isNaN(d))return '';
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function setorName(s){s=String(s).trim().replace(/\s+/g,' ');const k=norm(s);
+ if(!setorLabels[k])setorLabels[k]=s.charAt(0).toUpperCase()+s.slice(1);return setorLabels[k]}
+function toRecords(rows,src){const out=[];
+ for(const r of rows){
+  const setor=pick(r,k=>k.includes('setor')), tipo=pick(r,k=>k.includes('tipo'));
+  if(!String(setor).trim()||!String(tipo).trim())continue;
+  const ts=pick(r,k=>k.includes('carimbo')||k==='created at'||k==='timestamp');
+  let d=toISO(pick(r,k=>k==='data'||/^data (da|do|de) (ocorr|incid)/.test(k)))||toISO(ts);
+  out.push({ts:String(ts instanceof Date?ts.toISOString():ts),d,turno:String(pick(r,k=>k.includes('turno'))||'Não informado').trim(),setor:setorName(setor),tipo:cat(tipo),src});}
+ return out}
+
+/* ---------- Excel ---------- */
+async function importFile(f){
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+ for(const name of wb.SheetNames){
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+  const h=a.findIndex(r=>r.some(c=>norm(c).includes('setor'))&&r.some(c=>norm(c).includes('tipo')));
+  if(h<0)continue;
+  const rows=a.slice(h+1).map(r=>Object.fromEntries(a[h].map((k,i)=>[String(k||'col'+i),r[i]])));
+  const recs=toRecords(rows,f.name);
+  if(recs.length){S.imports[f.name]=recs;persist();return recs.length}}
+ throw new Error('colunas "Setor" e "Tipo" não encontradas');}
+$('file').onchange=async e=>{
+ for(const f of e.target.files){try{const n=await importFile(f);$('msg').textContent=`${f.name}: ${n} notificações extraídas e salvas.`}
+  catch(err){$('msg').textContent=`${f.name}: ${err.message}`}}
+ e.target.value='';render()};
+
+/* ---------- Supabase ---------- */
+async function sync(){const c=S.cfg;if(!c.url||!c.key)return;
+ try{const r=await fetch(`${c.url.replace(/\/$/,'')}/rest/v1/${c.table||'form_responses'}?select=*&limit=5000`,{headers:{apikey:c.key,Authorization:'Bearer '+c.key}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  SB=toRecords(await r.json(),'Supabase');$('msg').textContent=`Supabase: ${SB.length} notificações (${new Date().toLocaleTimeString('pt-BR')}).`}
+ catch(e){$('msg').textContent='Erro no Supabase: '+e.message}
+ render()}
+$('bSave').onclick=()=>{S.cfg={url:$('sbUrl').value.trim(),key:$('sbKey').value.trim(),table:$('sbTab').value.trim()||'form_responses'};persist();sync()};
+$('bSync').onclick=sync;
+
+/* ---------- dados + filtros ---------- */
+let DATA=[],F={tipo:null,setor:null,turno:null,from:'',to:''},charts={};
+function build(){const seen=new Set(),all=[...SB,...Object.values(S.imports).flat()],out=[];
+ for(const r of all){const k=[r.ts||r.d,norm(r.setor),r.tipo,r.turno].join('|');if(!seen.has(k)){seen.add(k);out.push(r)}}
+ $('demo').hidden=!!out.length;return out.length?out:DEMO}
+const filt=ign=>DATA.filter(r=>(ign==='tipo'||!F.tipo||r.tipo===F.tipo)&&(!F.setor||r.setor===F.setor)&&(!F.turno||r.turno===F.turno)&&(!F.from||r.d>=F.from)&&(!F.to||r.d<=F.to));
+const tally=(a,k)=>Object.entries(a.reduce((m,r)=>(m[r[k]]=(m[r[k]]||0)+1,m),{})).sort((x,y)=>y[1]-x[1]);
+const tog=(k,v)=>{F[k]=F[k]===v?null:v;render()};
+
+function mk(id,type,opt){charts[id]=new Chart($(id),{type,data:{labels:[],datasets:[{data:[]}]},options:{maintainAspectRatio:false,...opt}})}
+function setChart(id,labels,data,colors,label){const c=charts[id];c.data.labels=labels;c.data.datasets[0].data=data;c.data.datasets[0].label=label||'Notificações';
+ if(colors)c.data.datasets[0].backgroundColor=colors;c.update()}
+
+function render(){
+ DATA=build();
+ const tur=[...new Set(DATA.map(r=>r.turno))].sort();
+ $('fTurno').innerHTML='<option value="">Todos</option>'+tur.map(t=>`<option ${F.turno===t?'selected':''}>${esc(t)}</option>`).join('');
+ const rows=filt(), tot=rows.length, tp=tally(rows,'tipo'), st=tally(rows,'setor');
+ const ds=rows.map(r=>r.d).filter(Boolean).sort();
+ $('kpis').innerHTML=[
+  ['Total de notificações',tot,ds.length?`${fmt(ds[0])} a ${fmt(ds[ds.length-1])}`:''],
+  ['Tipo mais frequente',tp[0]?tp[0][0]:'–',tp[0]?`${tp[0][1]} (${Math.round(tp[0][1]*100/tot)}%)`:''],
+  ['Setor com mais ocorrências',st[0]?st[0][0]:'–',st[0]?`${st[0][1]} notificações`:''],
+  ['Setores envolvidos',st.length,`${tp.length} tipos de ocorrência`]
+ ].map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v" style="${isNaN(k[1])?'font-size:1.15rem;padding:.5rem 0':''}">${esc(k[1])}</div><div class="s">${esc(k[2])}</div></div>`).join('');
+
+ const base=filt('tipo'),bt=base.length;
+ $('causes').innerHTML=CORE.map(c=>{const n=base.filter(r=>r.tipo===c).length,p=bt?Math.round(n*100/bt):0;
+  return `<div class="card cause ${F.tipo===c?'on':''}" style="border-color:${COLOR[c]}" data-c="${esc(c)}"><div class="msg">${c}</div><div class="v">${n}</div><div class="s msg">${p}% do total</div><div class="bar"><i style="width:${p}%;background:${COLOR[c]}"></i></div></div>`}).join('');
+ document.querySelectorAll('.cause').forEach(e=>e.onclick=()=>tog('tipo',e.dataset.c));
+
+ if(F.tipo){const r=filt(),s=tally(r,'setor'),mx=s[0]?s[0][1]:1;
+  $('detail').innerHTML=`<h2>Causas abertas: ${esc(F.tipo)} — ${r.length} ocorrência(s) por setor</h2>`+(s.length?s.map(x=>`<div class="dl" data-s="${esc(x[0])}"><span>${esc(x[0])}</span><div class="bar" style="margin:0"><i style="width:${x[1]*100/mx}%;background:${COLOR[F.tipo]}"></i></div><b>${x[1]}</b></div>`).join(''):'<span class="msg">Sem registros.</span>')+`<div class="msg" style="margin-top:8px">Turnos: ${tally(r,'turno').map(([turno,total])=>`${esc(turno)}: ${total}`).join(' · ')}</div>`;
+  document.querySelectorAll('.dl').forEach(e=>e.onclick=()=>tog('setor',e.dataset.s))}
+ else $('detail').innerHTML='<span class="msg">Clique em uma categoria acima (ou no gráfico) para abrir as causas por setor e turno.</span>';
+
+ setChart('cTipo',tp.map(x=>x[0]),tp.map(x=>x[1]),tp.map(x=>COLOR[x[0]]));
+ const top=st.slice(0,10);setChart('cSetor',top.map(x=>x[0]),top.map(x=>x[1]),top.map(x=>x[0]===F.setor?'#f0a202':'#1d4ed8'));
+ const tt=tally(rows,'turno');setChart('cTurno',tt.map(x=>x[0]),tt.map(x=>x[1]),tt.map(x=>x[0]===F.turno?'#f0a202':'#087443'));
+ const dd=Object.entries(rows.reduce((m,r)=>(r.d&&(m[r.d]=(m[r.d]||0)+1),m),{})).sort();
+ setChart('cDia',dd.map(x=>fmt(x[0]).slice(0,5)),dd.map(x=>x[1]));
+
+ $('chips').innerHTML=['tipo','setor','turno'].filter(k=>F[k]).map(k=>`<span class="chip" data-k="${k}">${esc(F[k])} ✕</span>`).join('');
+ document.querySelectorAll('.chip').forEach(e=>e.onclick=()=>tog(e.dataset.k,F[e.dataset.k]));
+
+ $('tbl').innerHTML='<tr><th>Data</th><th>Turno</th><th>Setor</th><th>Tipo</th><th>Origem</th></tr>'+
+  [...rows].sort((a,b)=>(b.d||'').localeCompare(a.d||'')).slice(0,15).map(r=>`<tr><td>${fmt(r.d)}</td><td>${esc(r.turno)}</td><td>${esc(r.setor)}</td><td><span class="dot" style="background:${COLOR[r.tipo]}"></span>${esc(r.tipo)}</td><td>${esc(r.src)}</td></tr>`).join('');
+
+ const names=Object.keys(S.imports);
+ $('srcs').innerHTML=(SB.length?`<div class="src"><span>Supabase — ${SB.length} registros</span></div>`:'')+
+  names.map(n=>`<div class="src"><span>📄 ${esc(n)} — ${S.imports[n].length} registros</span><button class="btn d" data-f="${esc(n)}">Remover</button></div>`).join('');
+ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{delete S.imports[b.dataset.f];persist();render()});
+}
+
+/* ---------- inicialização ---------- */
+const clickPick=(key,fn)=>(e,els,ch)=>{if(els.length)tog(key,fn?fn(ch,els[0].index):ch.data.labels[els[0].index])};
+const noLeg={plugins:{legend:{display:false}}};
+mk('cTipo','doughnut',{plugins:{legend:{position:'right'}},onClick:clickPick('tipo')});
+mk('cSetor','bar',{indexAxis:'y',...noLeg,onClick:clickPick('setor')});
+mk('cTurno','bar',{...noLeg,onClick:clickPick('turno')});
+mk('cDia','line',{...noLeg,elements:{line:{borderColor:'#d62828',tension:.3},point:{backgroundColor:'#d62828'}}});
+$('fFrom').onchange=e=>{F.from=e.target.value;render()};$('fTo').onchange=e=>{F.to=e.target.value;render()};
+$('fTurno').onchange=e=>{F.turno=e.target.value||null;render()};
+$('bClear').onclick=()=>{F={tipo:null,setor:null,turno:null,from:'',to:''};$('fFrom').value=$('fTo').value='';render()};
+$('sbUrl').value=S.cfg.url;$('sbKey').value=S.cfg.key;$('sbTab').value=S.cfg.table;
+render();sync();setInterval(sync,60000);
+</script>
+</body>
+</html>

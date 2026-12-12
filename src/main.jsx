@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   HashRouter,
   Link,
+  Navigate,
   Route,
   Routes,
   useLocation,
@@ -27,6 +28,7 @@ const baseUrl = import.meta.env.BASE_URL;
 const formUrl =
   "https://docs.google.com/forms/d/1BDocUS5J6E7fAREA5yRss9-AtJF7OATRQU3U7uTCD6w/viewform?edit_requested=true&pli=1";
 const ticketUrl = "https://upacentral.netlify.app/";
+const IndicatorsPage = React.lazy(() => import("./IndicatorsPage"));
 
 const systems = [
   {
@@ -167,15 +169,21 @@ function PreviewFrame({ file, title }) {
   );
 }
 
-function SystemCard({ system }) {
+function SystemCard({ system, showPreview }) {
   return (
     <Link className="card rev" to={`/apps/${system.id}`}>
-      <PreviewFrame file={system.file} title={system.title} />
+      {showPreview ? (
+        <PreviewFrame file={system.file} title={system.title} />
+      ) : (
+        <div className="public-preview" aria-hidden="true">
+          <span>Acesso para profissionais autorizados</span>
+        </div>
+      )}
       <span className="tag">{system.category}</span>
       <div className="info">
         <h3>{system.title}</h3>
         <p>{system.description}</p>
-        <span className="btn">Abrir sistema →</span>
+        <span className="btn">{showPreview ? "Abrir sistema →" : "Entrar para abrir →"}</span>
       </div>
     </Link>
   );
@@ -200,7 +208,13 @@ function EventCard() {
   );
 }
 
-function HomePage({ onSignOut }) {
+function HomePage({
+  onSignOut,
+  canViewIndicators,
+  isAuthenticated,
+  isAdmin,
+  showSystemPreviews,
+}) {
   const [search, setSearch] = React.useState("");
   const filteredExtensions = extensions.filter(([number, label]) =>
     `${number} ${label}`
@@ -258,6 +272,11 @@ function HomePage({ onSignOut }) {
         >
           Abra seu Chamado
         </a>
+        {canViewIndicators && <Link to="/indicadores">Indicadores</Link>}
+        {isAuthenticated && (
+          <Link to="/perfil">{isAdmin ? "Administração" : "Perfil"}</Link>
+        )}
+        {!isAuthenticated && <Link className="nav-login" to="/login">Entrar</Link>}
       </nav>
 
       <main id="main-content">
@@ -282,7 +301,11 @@ function HomePage({ onSignOut }) {
           <h2 className="titulo rev">🖥️ Sistemas</h2>
           <div className="grade">
             {systems.map((system) => (
-              <SystemCard key={system.id} system={system} />
+              <SystemCard
+                key={system.id}
+                system={system}
+                showPreview={showSystemPreviews}
+              />
             ))}
             <EventCard />
           </div>
@@ -358,9 +381,15 @@ function HomePage({ onSignOut }) {
       </main>
 
       <footer>
-        <button className="logout-button" type="button" onClick={onSignOut}>
-          Sair do sistema
-        </button>
+        {isAuthenticated ? (
+          <button className="logout-button" type="button" onClick={onSignOut}>
+            Sair do sistema
+          </button>
+        ) : (
+          <Link className="logout-button" to="/login">
+            Entrar no sistema
+          </Link>
+        )}
         <div>© Fluxo TI · UPA Central 24H – FUCS</div>
       </footer>
     </>
@@ -655,6 +684,661 @@ function NotFound() {
   );
 }
 
+function formatCpf(value) {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function isValidCpf(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (!/^[0-9]{11}$/.test(digits) || /^([0-9])\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  function digit(length) {
+    let total = 0;
+    for (let index = 0; index < length; index += 1) {
+      total += Number(digits[index]) * (length + 1 - index);
+    }
+    const result = (total * 10) % 11;
+    return result === 10 ? 0 : result;
+  }
+
+  return digit(9) === Number(digits[9]) && digit(10) === Number(digits[10]);
+}
+
+async function getUserManagementErrorMessage(error) {
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (error?.name === "FunctionsFetchError" || message === "Failed to send a request to the Edge Function") {
+    return "A função manage-users não está disponível neste projeto Supabase. Publique-a com `npx supabase functions deploy manage-users --project-ref ohycjthnenxigriputzm` e confirme se o projeto configurado no portal é o mesmo.";
+  }
+  if (error?.name === "FunctionsRelayError") {
+    return "O Supabase não conseguiu encaminhar a solicitação para manage-users. Confira se a função está ativa no projeto correto e consulte os logs de Edge Functions.";
+  }
+  if (error?.name === "FunctionsHttpError" && error.context instanceof Response) {
+    const response = error.context;
+    const body = await response.clone().text();
+    if (body) {
+      try {
+        const responseBody = JSON.parse(body);
+        if (typeof responseBody?.error === "string") return responseBody.error;
+        if (responseBody?.code === "NOT_FOUND") {
+          return "A função manage-users não foi encontrada neste projeto. Publique-a com `supabase functions deploy manage-users`.";
+        }
+      } catch {
+        return `A função manage-users respondeu HTTP ${response.status}: ${body}`;
+      }
+    }
+    return `A função manage-users respondeu HTTP ${response.status} ${response.statusText}.`;
+  }
+  return message || "Não foi possível concluir a solicitação de gerenciamento.";
+}
+
+async function invokeUserManagement(body) {
+  if (!supabase) {
+    throw new Error("O Supabase não está configurado neste ambiente.");
+  }
+  const { data, error } = await supabase.functions.invoke("manage-users", { body });
+  if (error) {
+    console.error("UPA manage-users Edge Function request failed.", error);
+    throw new Error(await getUserManagementErrorMessage(error));
+  }
+  if (!data || typeof data !== "object") {
+    throw new Error("A função de gerenciamento retornou uma resposta inválida.");
+  }
+  if ("error" in data && typeof data.error === "string") {
+    throw new Error(data.error);
+  }
+  return data;
+}
+
+const emptyUserForm = {
+  full_name: "",
+  cpf: "",
+  email: "",
+  phone: "",
+  role: "user",
+  can_view_indicators: "",
+  password: "",
+};
+
+function UserManagementPage({ session, currentProfile }) {
+  const [users, setUsers] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadFailed, setLoadFailed] = React.useState(false);
+  const [usersError, setUsersError] = React.useState("");
+  const [formError, setFormError] = React.useState("");
+  const [notice, setNotice] = React.useState("");
+  const [search, setSearch] = React.useState("");
+  const [roleFilter, setRoleFilter] = React.useState("all");
+  const [editingUser, setEditingUser] = React.useState(null);
+  const [isFormOpen, setIsFormOpen] = React.useState(false);
+  const [form, setForm] = React.useState(emptyUserForm);
+  const [saving, setSaving] = React.useState(false);
+  const [busyUserId, setBusyUserId] = React.useState("");
+
+  const loadUsers = React.useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setUsersError("");
+    try {
+      const result = await invokeUserManagement({ action: "list" });
+      if (!Array.isArray(result.users)) {
+        throw new Error("A lista de usuários retornada pelo servidor é inválida.");
+      }
+      setUsers(result.users);
+    } catch (error) {
+      console.error("Could not load UPA user profiles.", error);
+      setLoadFailed(true);
+      setUsersError(await getUserManagementErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  const visibleUsers = users.filter((user) => {
+    const searchText = `${user.full_name} ${user.email} ${user.cpf || ""} ${user.phone || ""}`
+      .toLocaleLowerCase("pt-BR");
+    return (
+      searchText.includes(search.toLocaleLowerCase("pt-BR").trim()) &&
+      (roleFilter === "all" || user.role === roleFilter)
+    );
+  });
+  const activeUsersCount = users.filter((user) => user.is_active).length;
+  const indicatorUsersCount = users.filter(
+    (user) => user.is_active && user.can_view_indicators,
+  ).length;
+  const adminUsersCount = users.filter(
+    (user) => user.is_active && user.role === "admin",
+  ).length;
+  const selfInitials = currentProfile.full_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toLocaleUpperCase("pt-BR");
+  const editingSelf = editingUser?.id === currentProfile.id;
+  const displayCount = (value) => loadFailed ? "—" : loading ? "…" : value;
+
+  function startCreate() {
+    setEditingUser(null);
+    setForm(emptyUserForm);
+    setFormError("");
+    setNotice("");
+    setIsFormOpen(true);
+  }
+
+  function startEdit(user) {
+    setEditingUser(user);
+    setForm({
+      full_name: user.full_name || "",
+      cpf: user.cpf || "",
+      email: user.email || "",
+      phone: user.phone || "",
+      role: user.role,
+      can_view_indicators: user.can_view_indicators ? "yes" : "no",
+      password: "",
+    });
+    setFormError("");
+    setNotice("");
+    setIsFormOpen(true);
+  }
+
+  function closeForm() {
+    setIsFormOpen(false);
+    setEditingUser(null);
+    setForm(emptyUserForm);
+    setFormError("");
+  }
+
+  function updateField(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: name === "cpf" ? value.replace(/\D/g, "").slice(0, 11) : value,
+    }));
+  }
+
+  async function saveUser(event) {
+    event.preventDefault();
+    setFormError("");
+    if (!isValidCpf(form.cpf)) {
+      setFormError("Informe um CPF válido com 11 dígitos.");
+      return;
+    }
+    if (form.password && form.password.length < 12) {
+      setFormError("A senha deve ter pelo menos 12 caracteres.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await invokeUserManagement({
+        action: editingUser ? "update" : "create",
+        user_id: editingUser?.id,
+        full_name: form.full_name,
+        cpf: form.cpf,
+        email: form.email,
+        phone: form.phone,
+        role: form.role,
+        can_view_indicators: form.can_view_indicators === "yes",
+        password: form.password,
+      });
+      if (!result.user) throw new Error("O servidor não retornou o usuário salvo.");
+      setUsers((current) => {
+        const remaining = current.filter((user) => user.id !== result.user.id);
+        return [...remaining, result.user].sort((left, right) =>
+          left.full_name.localeCompare(right.full_name, "pt-BR"),
+        );
+      });
+      setNotice(editingUser ? "Usuário atualizado." : "Usuário criado.");
+      setEditingUser(null);
+      setForm(emptyUserForm);
+      setIsFormOpen(false);
+    } catch (error) {
+      console.error("Could not save UPA user profile.", error);
+      setFormError(error.message || "Não foi possível salvar o usuário.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleUserActive(user) {
+    setBusyUserId(user.id);
+    setUsersError("");
+    setNotice("");
+    try {
+      const result = await invokeUserManagement({
+        action: "set_active",
+        user_id: user.id,
+        is_active: !user.is_active,
+      });
+      if (!result.user) throw new Error("O servidor não retornou o usuário atualizado.");
+      setUsers((current) =>
+        current.map((item) => (item.id === user.id ? result.user : item)),
+      );
+      setNotice(user.is_active ? "Acesso do usuário desativado." : "Acesso do usuário reativado.");
+    } catch (error) {
+      console.error("Could not change UPA user status.", error);
+      setUsersError(error.message || "Não foi possível alterar o status do usuário.");
+    } finally {
+      setBusyUserId("");
+    }
+  }
+
+  return (
+    <main className="user-admin-page">
+      <header className="user-admin-topbar">
+        <Link className="user-admin-brand" to="/">
+          <img src={`${baseUrl}assets/fucs-logo.jpg`} alt="" />
+          <span>Fluxo UPA Central</span>
+        </Link>
+        <div className="user-admin-account">
+          <span className="user-admin-avatar" aria-hidden="true">{selfInitials}</span>
+          <div className="user-admin-account-details">
+            <strong>{currentProfile.full_name}</strong>
+            <small>{currentProfile.is_primary_admin ? "Administrador principal" : "Administrador"}</small>
+          </div>
+          <div className="user-admin-account-actions">
+            <button
+              className="user-admin-profile-button"
+              type="button"
+              onClick={() => startEdit(currentProfile)}
+            >
+              Editar meu perfil
+            </button>
+            <Link to="/">Voltar ao Fluxo UPA</Link>
+          </div>
+        </div>
+      </header>
+
+      <section className="user-admin-content" aria-labelledby="users-title">
+        <div className="user-admin-heading">
+          <div>
+            <p className="user-admin-eyebrow">CONFIGURAÇÕES</p>
+            <h1 id="users-title">Gerenciamento de perfis</h1>
+            <p>Cadastre usuários e controle quem pode acessar os indicadores.</p>
+          </div>
+          <button className="user-admin-primary" type="button" onClick={startCreate}>
+            + Novo usuário
+          </button>
+        </div>
+
+        <section className="user-admin-summary" aria-label="Resumo de usuários">
+          <article className="user-admin-summary-card">
+            <span>Total de usuários</span>
+            <strong>{displayCount(users.length)}</strong>
+            <small>Contas cadastradas</small>
+          </article>
+          <article className="user-admin-summary-card">
+            <span>Contas ativas</span>
+            <strong>{displayCount(activeUsersCount)}</strong>
+            <small>Com acesso ao portal</small>
+          </article>
+          <article className="user-admin-summary-card">
+            <span>Acesso aos indicadores</span>
+            <strong>{displayCount(indicatorUsersCount)}</strong>
+            <small>Perfis ativos autorizados</small>
+          </article>
+          <article className="user-admin-summary-card">
+            <span>Administradores</span>
+            <strong>{displayCount(adminUsersCount)}</strong>
+            <small>Com permissão de gestão</small>
+          </article>
+        </section>
+
+        <div className="user-admin-toolbar">
+          <label className="user-admin-search">
+            <span className="visually-hidden">Buscar usuários</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por nome, e-mail, CPF ou telefone"
+            />
+          </label>
+          <label>
+            <span className="visually-hidden">Filtrar por perfil</span>
+            <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+              <option value="all">Todos os perfis</option>
+              <option value="admin">Administradores</option>
+              <option value="user">Usuários</option>
+            </select>
+          </label>
+          <button className="user-admin-secondary" type="button" onClick={() => void loadUsers()} disabled={loading}>
+            Atualizar lista
+          </button>
+        </div>
+
+        {notice && <p className="user-admin-notice" role="status">{notice}</p>}
+        {usersError && <p className="user-admin-error" role="alert">{usersError}</p>}
+
+        <div className="user-admin-table-wrap">
+          <table className="user-admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Nome / e-mail</th>
+                <th scope="col">CPF</th>
+                <th scope="col">Telefone</th>
+                <th scope="col">Perfil</th>
+                <th scope="col">Indicadores</th>
+                <th scope="col">Status</th>
+                <th scope="col">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan="7">Carregando usuários...</td></tr>
+              ) : loadFailed ? (
+                <tr><td colSpan="7">A lista não pôde ser carregada. Corrija a conexão com manage-users e tente novamente.</td></tr>
+              ) : visibleUsers.length ? (
+                visibleUsers.map((user) => (
+                  <tr key={user.id}>
+                    <td data-label="Nome / e-mail">
+                      <strong>{user.full_name}</strong>
+                      {user.is_primary_admin && <span className="user-admin-primary-tag">Principal</span>}
+                      <small>{user.email}</small>
+                    </td>
+                    <td data-label="CPF">{user.cpf ? formatCpf(user.cpf) : "Não informado"}</td>
+                    <td data-label="Telefone">{user.phone || "Não informado"}</td>
+                    <td data-label="Perfil">
+                      <span className={`user-admin-role ${user.role}`}>
+                        {user.role === "admin" ? "Administrador" : "Usuário"}
+                      </span>
+                    </td>
+                    <td data-label="Indicadores">
+                      <span className={user.can_view_indicators ? "user-admin-enabled" : "user-admin-disabled"}>
+                        {user.can_view_indicators ? "Acesso liberado" : "Sem acesso"}
+                      </span>
+                    </td>
+                    <td data-label="Status">
+                      <span className={user.is_active ? "user-admin-status active" : "user-admin-status inactive"}>
+                        {user.is_active ? "Ativo" : "Inativo"}
+                      </span>
+                    </td>
+                    <td data-label="Ações">
+                      <div className="user-admin-actions">
+                        <button className="user-admin-text-button" type="button" onClick={() => startEdit(user)}>
+                          Editar
+                        </button>
+                        <button
+                          className="user-admin-danger-button"
+                          type="button"
+                          disabled={Boolean(user.is_primary_admin || user.id === session.user.id || busyUserId === user.id)}
+                          onClick={() => void toggleUserActive(user)}
+                        >
+                          {busyUserId === user.id ? "Salvando..." : user.is_active ? "Desativar" : "Ativar"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr><td colSpan="7">Nenhum usuário corresponde à busca.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {isFormOpen && (
+        <div className="user-admin-modal-backdrop">
+          <section
+            className="user-admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-form-title"
+          >
+            <form onSubmit={saveUser}>
+              <div className="user-admin-modal-heading">
+                <div>
+                  <p className="user-admin-eyebrow">{editingSelf ? "MINHA CONTA" : "USUÁRIOS"}</p>
+                  <h2 id="user-form-title">
+                    {editingSelf ? "Editar meu perfil" : editingUser ? "Editar usuário" : "Novo usuário"}
+                  </h2>
+                </div>
+                <button
+                  className="user-admin-close"
+                  type="button"
+                  onClick={closeForm}
+                  aria-label="Fechar formulário"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="user-admin-form-grid">
+                <label className="user-admin-field full">
+                  Nome completo *
+                  <input
+                    name="full_name"
+                    value={form.full_name}
+                    onChange={updateField}
+                    required
+                    minLength={3}
+                    maxLength={120}
+                    autoComplete="name"
+                  />
+                </label>
+                <label className="user-admin-field">
+                  CPF *
+                  <input
+                    name="cpf"
+                    value={form.cpf}
+                    onChange={updateField}
+                    required
+                    inputMode="numeric"
+                    maxLength={11}
+                    placeholder="Somente números"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="user-admin-field">
+                  Telefone *
+                  <input
+                    name="phone"
+                    value={form.phone}
+                    onChange={updateField}
+                    type="tel"
+                    required
+                    maxLength={32}
+                    autoComplete="tel"
+                    aria-describedby="user-phone-help"
+                  />
+                  <small id="user-phone-help">Informe o DDD e o número de contato.</small>
+                </label>
+                <label className="user-admin-field full">
+                  E-mail / login *
+                  <input
+                    name="email"
+                    value={form.email}
+                    onChange={updateField}
+                    type="email"
+                    required
+                    maxLength={254}
+                    autoComplete="email"
+                    readOnly={Boolean(editingUser?.is_primary_admin)}
+                  />
+                </label>
+                <label className="user-admin-field">
+                  Perfil *
+                  <select
+                    name="role"
+                    value={form.role}
+                    onChange={updateField}
+                    required
+                    disabled={Boolean(editingUser?.is_primary_admin)}
+                  >
+                    <option value="user">Usuário</option>
+                    <option value="admin">Administrador</option>
+                  </select>
+                </label>
+                <label className="user-admin-field">
+                  Acesso aos indicadores *
+                  <select
+                    name="can_view_indicators"
+                    value={form.can_view_indicators}
+                    onChange={updateField}
+                    required
+                    disabled={Boolean(editingUser?.is_primary_admin)}
+                  >
+                    <option value="">Selecione</option>
+                    <option value="no">Sem acesso</option>
+                    <option value="yes">Acesso liberado</option>
+                  </select>
+                </label>
+                <label className="user-admin-field full">
+                  {editingUser ? "Nova senha (opcional)" : "Senha inicial *"}
+                  <input
+                    name="password"
+                    value={form.password}
+                    onChange={updateField}
+                    type="password"
+                    required={!editingUser}
+                    minLength={12}
+                    autoComplete="new-password"
+                  />
+                  <small>
+                    {editingUser
+                      ? "Deixe em branco para manter a senha atual."
+                      : "Mínimo de 12 caracteres. Compartilhe a senha por um canal seguro."}
+                  </small>
+                </label>
+              </div>
+
+              {formError && <p className="user-admin-error" role="alert">{formError}</p>}
+
+              <div className="user-admin-form-actions">
+                <button
+                  className="user-admin-secondary"
+                  type="button"
+                  onClick={closeForm}
+                  disabled={saving}
+                >
+                  Cancelar
+                </button>
+                <button className="user-admin-primary" type="submit" disabled={saving}>
+                  {saving ? "Salvando..." : editingSelf ? "Salvar meu perfil" : editingUser ? "Salvar alterações" : "Criar usuário"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function ProfilePage({ session, userProfile, profileLoading, profileError }) {
+  if (profileLoading) {
+    return <LoadingScreen message="Carregando perfil..." />;
+  }
+  if (profileError || !userProfile) {
+    return (
+      <main className="profile-shell">
+        <section className="profile-card" role="alert">
+          <h1>Perfil não disponível</h1>
+          <p>{profileError || "O perfil desta conta ainda não foi configurado."}</p>
+          <p>
+            Confirme que <code>supabase/schema.sql</code> e{" "}
+            <code>supabase/profile-management.sql</code> foram executados no SQL
+            Editor do Supabase e atualize esta página. O gerenciamento de usuários
+            também exige publicar a função <code>manage-users</code>.
+          </p>
+          <Link className="profile-home-link" to="/">Voltar ao Fluxo UPA</Link>
+        </section>
+      </main>
+    );
+  }
+  if (!userProfile.is_active) {
+    return (
+      <main className="profile-shell">
+        <section className="profile-card" role="alert">
+          <h1>Conta desativada</h1>
+          <p>Peça a um administrador para reativar seu acesso.</p>
+          <Link className="profile-home-link" to="/">Voltar ao Fluxo UPA</Link>
+        </section>
+      </main>
+    );
+  }
+  if (userProfile.role === "admin") {
+    return <UserManagementPage session={session} currentProfile={userProfile} />;
+  }
+
+  const fields = [
+    ["E-mail de acesso", userProfile.email],
+    ["CPF", userProfile.cpf ? formatCpf(userProfile.cpf) : "Não informado"],
+    ["Telefone", userProfile.phone || "Não informado"],
+    ["Perfil", "Usuário"],
+    ["Indicadores", userProfile.can_view_indicators ? "Acesso liberado" : "Sem acesso"],
+  ];
+
+  return (
+    <main className="profile-shell">
+      <section className="profile-card" aria-labelledby="profile-title">
+        <img
+          src={`${baseUrl}assets/fucs-logo.jpg`}
+          alt="Logo FUCS - Fundação Universidade de Caxias do Sul"
+        />
+        <p className="profile-eyebrow">FLUXO UPA CENTRAL</p>
+        <h1 id="profile-title">Meu perfil</h1>
+        <p className="profile-name">{userProfile.full_name}</p>
+        <dl className="profile-fields">
+          {fields.map(([label, value]) => (
+            <div className="profile-field" key={label}>
+              <dt>{label}</dt>
+              <dd>{value || "Não informado"}</dd>
+            </div>
+          ))}
+        </dl>
+        <Link className="profile-home-link" to="/">Voltar ao Fluxo UPA</Link>
+      </section>
+    </main>
+  );
+}
+
+function IndicatorsAccessRoute({ userProfile, profileLoading, profileError }) {
+  if (profileLoading) {
+    return <LoadingScreen message="Verificando acesso aos indicadores..." />;
+  }
+  if (profileError || !userProfile) {
+    return <AccessDenied message="Não foi possível validar seu acesso. Confira a configuração do perfil no Supabase." />;
+  }
+  if (!userProfile.is_active) {
+    return <AccessDenied message="Sua conta está desativada. Peça a um administrador para reativar seu acesso." />;
+  }
+  if (!userProfile.can_view_indicators) {
+    return <AccessDenied message="Seu perfil não tem permissão para acessar os indicadores." />;
+  }
+  return (
+    <React.Suspense fallback={<LoadingScreen message="Carregando indicadores..." />}>
+      <IndicatorsPage />
+    </React.Suspense>
+  );
+}
+
+function AccessDenied({ message }) {
+  return (
+    <main className="profile-shell">
+      <section className="profile-card" role="alert">
+        <h1>Acesso restrito</h1>
+        <p>{message}</p>
+        <Link className="profile-home-link" to="/">Voltar ao Fluxo UPA</Link>
+      </section>
+    </main>
+  );
+}
+
 function LoginPage({ onLogin, error, loading }) {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -678,6 +1362,7 @@ function LoginPage({ onLogin, error, loading }) {
           <input
             type="email"
             autoComplete="username"
+            autoFocus
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -697,6 +1382,9 @@ function LoginPage({ onLogin, error, loading }) {
         <button type="submit" disabled={loading}>
           {loading ? "Entrando..." : "Entrar"}
         </button>
+        <Link className="login-home-link" to="/">
+          Voltar ao início
+        </Link>
       </form>
     </main>
   );
@@ -709,8 +1397,9 @@ function SupabaseSetup() {
         <h1>Configuração necessária</h1>
         <p>
           Configure a URL e a chave pública do Supabase no arquivo
-          {" "}<code>.env.local</code>, aplique o SQL de
-          {" "}<code>supabase/schema.sql</code> e reinicie o projeto.
+          {" "}<code>.env.local</code>, aplique os scripts
+          {" "}<code>supabase/schema.sql</code> e
+          {" "}<code>supabase/profile-management.sql</code> e reinicie o projeto.
         </p>
         <p>
           Use somente a chave pública anon/publishable. Nunca coloque uma chave
@@ -721,11 +1410,26 @@ function SupabaseSetup() {
   );
 }
 
+function getProfileLoadErrorMessage(error) {
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (
+    error?.code === "PGRST205" ||
+    (/upa_user_profiles/i.test(message) && /schema cache/i.test(message))
+  ) {
+    return "O Supabase ainda não disponibilizou a tabela de perfis. Execute os scripts schema.sql e profile-management.sql no SQL Editor e confira se o schema public está exposto na Data API.";
+  }
+  return message || "Não foi possível validar o perfil.";
+}
+
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const [session, setSession] = React.useState(null);
-  const [authLoading, setAuthLoading] = React.useState(true);
+  const [userProfile, setUserProfile] = React.useState(null);
+  const [profileLoading, setProfileLoading] = React.useState(false);
+  const [profileError, setProfileError] = React.useState("");
+  const sessionUserIdRef = React.useRef(null);
+  const [authLoading, setAuthLoading] = React.useState(Boolean(supabaseConfigured));
   const [loginLoading, setLoginLoading] = React.useState(false);
   const [authError, setAuthError] = React.useState("");
 
@@ -736,7 +1440,10 @@ function App() {
   }, [location.pathname]);
 
   React.useEffect(() => {
-    if (!supabaseConfigured || !supabase) return undefined;
+    if (!supabaseConfigured || !supabase) {
+      setAuthLoading(false);
+      return undefined;
+    }
 
     let active = true;
     clearPersistedSupabaseSession();
@@ -747,6 +1454,13 @@ function App() {
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (active) {
         if (event === "SIGNED_OUT") clearSystemStorageCache();
+        const nextUserId = nextSession?.user?.id || null;
+        if (sessionUserIdRef.current !== nextUserId) {
+          sessionUserIdRef.current = nextUserId;
+          setUserProfile(null);
+          setProfileError("");
+          setProfileLoading(Boolean(nextSession));
+        }
         setSession(nextSession);
         setAuthError("");
       }
@@ -760,6 +1474,49 @@ function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const userId = session?.user?.id;
+
+    if (!userId || !supabase) {
+      setUserProfile(null);
+      setProfileError("");
+      setProfileLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setProfileLoading(true);
+    setProfileError("");
+    supabase
+      .from("upa_user_profiles")
+      .select("id, email, full_name, cpf, phone, role, is_active, can_view_indicators, is_primary_admin")
+      .eq("id", userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (!data) {
+          throw new Error("Não existe perfil cadastrado para esta conta.");
+        }
+        if (active) setUserProfile(data);
+      })
+      .catch((error) => {
+        console.error("Could not load the signed-in user's UPA profile.", error);
+        if (active) {
+          setUserProfile(null);
+          setProfileError(getProfileLoadErrorMessage(error));
+        }
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.id]);
 
   React.useEffect(() => {
     const reloadRestoredPage = (event) => {
@@ -778,7 +1535,7 @@ function App() {
         password,
       });
       if (error) setAuthError(error.message);
-      else navigate("/", { replace: true });
+      else navigate(location.pathname === "/login" ? "/" : location.pathname, { replace: true });
     } catch (error) {
       setAuthError(error.message || "Não foi possível entrar.");
     } finally {
@@ -815,7 +1572,40 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<HomePage onSignOut={signOut} />} />
+      <Route
+        path="/"
+        element={
+          <HomePage
+            onSignOut={signOut}
+            canViewIndicators={Boolean(userProfile?.is_active && userProfile?.can_view_indicators)}
+            isAuthenticated={Boolean(session)}
+            isAdmin={userProfile?.role === "admin"}
+            showSystemPreviews={Boolean(session && userProfile?.is_active)}
+          />
+        }
+      />
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route
+        path="/perfil"
+        element={
+          <ProfilePage
+            session={session}
+            userProfile={userProfile}
+            profileLoading={profileLoading}
+            profileError={profileError}
+          />
+        }
+      />
+      <Route
+        path="/indicadores"
+        element={
+          <IndicatorsAccessRoute
+            userProfile={userProfile}
+            profileLoading={profileLoading}
+            profileError={profileError}
+          />
+        }
+      />
       {Object.entries(legacyApps).map(([id, app]) => (
         <Route
           key={id}

@@ -1,5 +1,7 @@
 @media screen {
   html[data-clinical-ui] {
+    width: 100%;
+    overflow-x: clip;
     color-scheme: light;
     background: var(--color-canvas, #f3f6fa);
     color: var(--color-ink, #172033);
@@ -11,7 +13,9 @@
   }
 
   html[data-clinical-ui] body {
+    width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     background: var(--color-canvas, #f3f6fa);
     color: var(--color-ink, #172033);
     font-family: inherit;
@@ -30,6 +34,19 @@
 
   html[data-clinical-ui] :where(button, input, select, textarea) {
     border-radius: var(--radius-control, 10px);
+  }
+
+  html[data-clinical-ui] :where(.app, .container, .page, .risk-page, form) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html[data-clinical-ui] :where(input, select, textarea, button) {
+    max-width: 100%;
+  }
+
+  html[data-clinical-ui] :where(img) {
+    max-width: 100%;
   }
 
   html[data-clinical-ui] :where(button) {
@@ -702,4 +719,38 @@
     max-width: none;
   }
 
+}
+
+@media screen and (max-width: 760px) {
+  html[data-clinical-ui] :where(.topbar, .bar, .toolbar, .actions) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html[data-clinical-ui] .topbar {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-clinical-ui] .topbar h1 {
+    min-width: 0;
+    font-size: clamp(17px, 5vw, 22px);
+    overflow-wrap: anywhere;
+  }
+
+  html[data-clinical-ui] :where(.actions, .toolbar) button {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-clinical-ui] .section-nav {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media screen and (max-width: 380px) {
+  html[data-clinical-ui] :where(.row2, .actions, .toolbar) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

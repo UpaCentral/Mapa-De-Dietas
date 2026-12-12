@@ -4,6 +4,10 @@
 /node_modules/
 /dist/
 /public/legacy/
+/public/indicadores/
+/public/indicadores1.0.html
+/public/vendor/
+/supabase/.temp/
 **/.env
 **/.env.*
 !**/.env.example

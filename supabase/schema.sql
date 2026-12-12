@@ -60,6 +60,7 @@ begin
     execute format('grant select, insert, update on table public.%I to authenticated', table_name);
 
     execute format('drop policy if exists "authenticated users can read" on public.%I', table_name);
+    execute format('drop policy if exists "authorized users can read" on public.%I', table_name);
     execute format(
       'create policy "authorized users can read" on public.%I for select to authenticated using (exists (select 1 from public.upa_authorized_users where user_id = (select auth.uid()) and enabled))',
       table_name

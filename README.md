@@ -20,6 +20,12 @@ Se já executou esses scripts, execute novamente `supabase/schema.sql` e `supaba
 
 O comando `prepare:legacy` copia as páginas existentes para `public/legacy` e injeta a ponte de armazenamento antes do desenvolvimento e da build.
 
+A aba **Indicadores** importa arquivos `.xlsx`, `.xlsm`, `.xls` e `.csv` da pasta `indicadores/` ou do computador. Os arquivos e metadados de importação ficam no navegador atual. No painel de satisfação, clique em um cartão de serviço para filtrar gráficos e indicadores por esse setor, ou em uma avaliação (**Ótimo**, **Bom**, **Regular** ou **Ruim**) nos gráficos para filtrar os demais dados; clique novamente ou em **Limpar filtros** para remover os filtros. Valores históricos **Péssimo** e **Muito ruim** são agrupados em **Ruim**. O gráfico de satisfação lê somente os campos necessários da tabela `public.pesquisa_satisfacao`, filtra pela data da resposta (`carimbo_data_hora`, não pela data de inserção `created_at`), atualiza com Realtime e consulta novamente a cada minuto como alternativa. A tabela no fim da pesquisa lista uma linha para cada serviço avaliado, com data, horário do carimbo, avaliação e o comentário geral em `elogio_sugestao_reclamacao`, que se repete nas linhas dos serviços da mesma resposta; por padrão mostra os últimos 30 dias, em páginas de 25 avaliações, e os filtros de data permitem consultar outros períodos. Para o gráfico de período, um valor explícito de `periodo_atendimento` tem prioridade; quando estiver vazio, o painel infere **Dia** de 07:00 até antes de 19:00, ou **Noite** no restante do dia, usando a hora de `carimbo_data_hora`. Eventos adversos lê `public.eventos_adversos`, incluindo `falha_medicacao` na tabela de últimas notificações. A data exibida e usada nos filtros é a data da notificação em `carimbo_data_hora`; `data_ocorrencia` e `created_at` são alternativas quando o carimbo não existe. O painel carrega todas as páginas e atualiza com Realtime e consulta a cada minuto; a tabela deve permitir `SELECT` à sessão autenticada conforme as políticas RLS. Se a origem estiver na view `vw_indicadores_eventos_adversos`, informe esse nome em **Tabela eventos** e confirme que a view respeita as políticas de acesso. Para usar a conexão do portal em desenvolvimento local, abra a rota `/indicadores` após iniciar o portal e entrar; abrir `indicadores1.0.html` diretamente não usa a sessão Supabase do portal. Sem respostas válidas, a interface identifica os dados demonstrativos.
+
+A tabela de últimas notificações de eventos adversos mostra por padrão os últimos 30 dias, em páginas de 25 registros; os filtros de data permitem consultar outros períodos.
+
+As tabelas detalhadas acompanham os filtros ativos da respectiva aba e exibem esses filtros junto ao intervalo e à contagem de resultados. Na tabela de satisfação, a avaliação selecionada também limita as linhas às avaliações daquela categoria.
+
 As quatro telas usam tokens de cor e espaçamento compartilhados, controles com estados de foco, componentes responsivos e navegação rápida entre as seções de enfermagem. A sincronização informa quando os dados estão sendo salvos e oferece uma nova tentativa em caso de falha.
 
 ## GitHub Pages
@@ -30,7 +36,7 @@ O workflow `.github/workflows/deploy-pages.yml` compila e publica `main` automat
 2. Em **Settings → Secrets and variables → Actions**, crie o secret `VITE_SUPABASE_PUBLISHABLE_KEY` com a chave pública `sb_publishable_`. O workflow já usa a URL pública deste projeto; se preferir, ela também pode ser definida como variável `VITE_SUPABASE_URL`.
 3. Faça push para `main` ou execute **Actions → Deploy GitHub Pages → Run workflow**.
 
-O build falha explicitamente se a chave pública estiver ausente. Não use a chave `sb_secret_` ou `service_role` no site.
+O workflow testa a codificação segura de dados clínicos, audita dependências e falha explicitamente se a chave pública estiver ausente. Ele não publica Edge Functions; publique `manage-users` separadamente conforme as instruções abaixo. Não use a chave `sb_secret_` ou `service_role` no site.
 
 ## Build de produção
 
@@ -53,18 +59,41 @@ As quatro primeiras telas continuam implementadas nos HTMLs originais e são abe
 
 ## Supabase e acesso
 
-- As telas exigem login por e-mail e senha do Supabase Auth. Crie a conta compartilhada em **Authentication → Users** no painel do projeto e inclua o UUID dela em `upa_authorized_users` (veja o SQL abaixo). Não coloque a senha no código.
+- Os sistemas clínicos e os painéis protegidos exigem login por e-mail e senha do Supabase Auth. O script `supabase/profile-management.sql` prepara o perfil administrador principal; configure `__ADMIN_EMAIL__` com uma conta existente em **Authentication → Users** antes de executá-lo.
+- A página inicial, a lista de sistemas, os ramais e o chamado são públicos. Para abrir os sistemas, gerenciar perfis ou acessar indicadores é necessário entrar; **Indicadores** aparece somente para perfis ativos autorizados. A conta configurada em `__ADMIN_EMAIL__` recebe o perfil de administrador principal ao executar o script de perfis.
 - O login não é restaurado após recarregar ou reabrir o portal: cada carregamento exige autenticação novamente. A sessão fica somente em memória; o portal também remove uma sessão persistida por versões anteriores e limpa o cache local dos sistemas.
-- Desative o cadastro público de usuários no Supabase se novos usuários não devem criar contas. Prefira uma conta individual por profissional, habilite MFA quando disponível e remova o acesso de quem não precisa mais usar o portal.
+- Desative o cadastro público de usuários no Supabase. Novas contas devem ser criadas pelo gerenciamento de perfis, com uma conta individual por profissional; habilite MFA quando disponível.
 - As tabelas `cabecalho_paciente`, `mapa_dietas`, `processo_enfermagem` e `sae_enfermagem` têm políticas RLS; somente UUIDs cadastrados e habilitados em `upa_authorized_users` podem ler e gravar.
+- `public.eventos_adversos` e `public.pesquisa_satisfacao` só permitem leitura autenticada a perfis ativos com `can_view_indicators = true`. O script de perfis revoga leitura de `anon`/`public` nessas tabelas e adiciona uma política restritiva para que políticas permissivas antigas não abram o acesso.
+- Execute `supabase/security-hardening.sql` no SQL Editor para configurar as views de indicadores como `security_invoker` e remover a leitura de `anon`/`public`; usuários autenticados continuam sujeitos às políticas RLS das tabelas base.
 - Cada tabela guarda o estado do respectivo sistema em uma linha compartilhada (`id = 'shared'`, coluna `payload` JSONB). O mapa de dietas e os formulários são sincronizados quando há alterações.
 - Os dados clínicos e o histórico são compartilhados entre todos os usuários autorizados. Contas individuais permitem identificar o usuário que gravou cada registro, mas não evitam que alterações simultâneas na mesma tela se sobrescrevam.
 - Os dados locais existentes são migrados para a tabela correspondente na primeira abertura quando a tabela ainda não possui uma linha.
 - Ao abrir o portal ou sair, o cache ativo (`upa:`) dos quatro sistemas é removido. Chaves antigas sem esse prefixo são mantidas para permitir a migração de dados ainda não sincronizados; confirme que foram migradas antes de limpar esses dados ou compartilhar o dispositivo. As páginas clínicas devem ser abertas dentro do portal autenticado.
 - O botão **Histórico (7 dias)** aparece em cada sistema. Cabeceira, Processo e SAE atualizam automaticamente uma ficha após 2 segundos sem alterações, quando nome e prontuário estão preenchidos; o Mapa de Dietas registra a ficha ao adicioná-la ao mapa. A ficha é compartilhada pelo Supabase e expira 7 dias após a última atualização. No histórico, um único botão imprime todos os registros encontrados ou somente os que correspondem aos filtros aplicados.
 - A CSP adicionada no HTML oferece proteção parcial e mantém `unsafe-inline` por compatibilidade com os formulários antigos. GitHub Pages não permite configurar, neste projeto estático, todos os cabeçalhos HTTP de segurança. Isso não constitui certificação de conformidade nem substitui uma revisão de segurança e privacidade; confirme os requisitos legais e contratuais aplicáveis antes de usar dados reais de pacientes.
+- Ative a proteção contra senhas vazadas em **Authentication → Settings → Password Security** no Supabase e confirme o resultado de **Security Advisor** após aplicar `supabase/security-hardening.sql`.
 
-Para autorizar a conta criada no Supabase, substitua o UUID pelo ID exibido em **Authentication → Users** e execute no SQL Editor:
+## Gestão de perfis e acesso aos indicadores
+
+1. Substitua `__ADMIN_EMAIL__` em `supabase/profile-management.sql` pelo e-mail da conta administradora já existente em **Authentication → Users**. No SQL Editor do Supabase, execute primeiro `supabase/schema.sql` e depois `supabase/profile-management.sql`. O segundo script cria `public.upa_user_profiles`, importa os usuários que já estão em `upa_authorized_users`, prepara o administrador principal e protege a leitura das duas tabelas dos indicadores. Ele para com erro claro se a conta principal ou uma das tabelas dos indicadores não existir.
+2. Na pasta `Mapa-De-Dietas`, vincule o CLI ao projeto e publique a Edge Function:
+
+   ```powershell
+   supabase login
+   supabase link --project-ref SEU_PROJECT_REF
+   supabase functions deploy manage-users
+   ```
+
+   Se o painel mostrar **“Failed to send a request to the Edge Function”**, confirme que `manage-users` está publicada no mesmo projeto Supabase configurado no portal e consulte **Edge Functions → Logs**. Um erro de função inexistente pode aparecer no navegador como uma falha genérica de CORS/rede.
+
+3. Entre com a conta administradora configurada no script e abra **Administração**. Use **Editar meu perfil** para atualizar nome, CPF e telefone ou trocar sua senha; o e-mail, a função de administrador e o acesso principal aos indicadores ficam protegidos. Novos usuários exigem nome completo, CPF válido, telefone com DDD, e-mail/login, perfil, decisão explícita sobre acesso aos indicadores e senha inicial de no mínimo 12 caracteres. As validações são aplicadas pela interface, pela Edge Function e por uma restrição do banco; perfis antigos importados sem CPF ou telefone devem completar esses dados antes de serem editados. A senha é confirmada pelo administrador e deve ser compartilhada por canal seguro; senhas não são gravadas na tabela de perfis.
+
+O perfil `Administrador` pode criar e editar outros usuários, liberar ou negar indicadores e desativar/reativar contas. A desativação é reversível; não há exclusão de usuários. O administrador principal não pode ser desativado nem perder acesso aos indicadores. A Edge Function verifica o JWT e a função do administrador no banco antes de usar a chave privilegiada. A chave `service_role` fica somente no ambiente gerenciado do Supabase; nunca a adicione a variáveis `VITE_`, ao site estático ou ao repositório.
+
+`profile-management.sql` pressupõe que `eventos_adversos` e `pesquisa_satisfacao` são tabelas em `public`. A função de gestão lê as tabelas base diretamente. Se o painel consulta as views de indicadores, aplique `supabase/security-hardening.sql` e confirme que as tabelas subjacentes têm as mesmas políticas RLS; uma view comum pode contornar RLS.
+
+Para autorizar manualmente uma conta antiga fora da gestão de perfis, substitua o UUID pelo ID exibido em **Authentication → Users** e execute no SQL Editor:
 
 ```sql
 insert into public.upa_authorized_users (user_id)

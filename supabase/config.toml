@@ -1,0 +1,4 @@
+project_id = "upa-central-portal"
+
+[functions.manage-users]
+verify_jwt = true
