@@ -26,6 +26,136 @@
     processo: "Processo de Enfermagem",
     sae: "SAE Enfermagem",
   };
+  window.upaIsPrimaryAdmin = false;
+  window.addEventListener("message", (event) => {
+    if (
+      event.origin !== window.location.origin ||
+      event.source !== window.parent ||
+      event.data?.systemId !== systemId ||
+      event.data?.type !== "upa-clinical-settings-access"
+    ) {
+      return;
+    }
+
+    window.upaIsPrimaryAdmin = event.data.isPrimaryAdmin === true;
+    document.documentElement.dataset.clinicalSettingsAdmin =
+      window.upaIsPrimaryAdmin ? "true" : "false";
+    document.querySelectorAll(".admin-settings-trigger").forEach((button) => {
+      button.hidden = !window.upaIsPrimaryAdmin;
+    });
+  });
+
+  let alertTimer;
+  function showAppAlert(message) {
+    let toast = document.querySelector(".upa-app-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.className = "upa-app-toast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      document.body.append(toast);
+    }
+    toast.textContent = String(message);
+    toast.classList.add("upa-app-toast-visible");
+    window.clearTimeout(alertTimer);
+    alertTimer = window.setTimeout(() => {
+      toast.classList.remove("upa-app-toast-visible");
+    }, 5000);
+  }
+
+  function showAppDialog({
+    title,
+    message,
+    value,
+    multiline,
+    confirm = false,
+    acceptLabel,
+  }) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "upa-app-dialog-overlay";
+      const dialog = document.createElement("section");
+      dialog.className = "upa-app-dialog";
+      dialog.setAttribute("role", confirm || value !== undefined ? "alertdialog" : "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-label", title);
+
+      const heading = document.createElement("h2");
+      heading.className = "upa-app-dialog-title";
+      heading.textContent = title;
+      const content = document.createElement("p");
+      content.className = "upa-app-dialog-message";
+      content.textContent = String(message);
+      dialog.append(heading, content);
+
+      let input;
+      if (value !== undefined) {
+        input = document.createElement(multiline ? "textarea" : "input");
+        input.className = "upa-app-dialog-input";
+        if (!multiline) input.type = "text";
+        input.value = String(value ?? "");
+        dialog.append(input);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "upa-app-dialog-actions";
+      const cancel = document.createElement("button");
+      cancel.className = "upa-app-dialog-cancel";
+      cancel.type = "button";
+      cancel.textContent = confirm || value !== undefined ? "Cancelar" : "Fechar";
+      const accept = document.createElement("button");
+      accept.className = "upa-app-dialog-accept";
+      accept.type = "button";
+      accept.textContent =
+        acceptLabel || (confirm ? "Confirmar" : value !== undefined ? "Salvar" : "Entendi");
+      if (confirm) accept.classList.add("upa-app-dialog-danger");
+
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener("keydown", handleKeyDown);
+        overlay.remove();
+        resolve(result);
+      };
+      const handleKeyDown = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(confirm ? false : null);
+        } else if (
+          event.key === "Enter" &&
+          (!input || input.tagName !== "TEXTAREA")
+        ) {
+          event.preventDefault();
+          finish(confirm ? true : input ? input.value : true);
+        }
+      };
+
+      cancel.addEventListener("click", () => finish(confirm ? false : null));
+      accept.addEventListener("click", () => finish(confirm ? true : input ? input.value : true));
+      overlay.addEventListener("mousedown", (event) => {
+        if (event.target === overlay) finish(confirm ? false : null);
+      });
+      actions.append(cancel, accept);
+      dialog.append(actions);
+      overlay.append(dialog);
+      document.body.append(overlay);
+      document.addEventListener("keydown", handleKeyDown);
+      (input || accept).focus();
+    });
+  }
+
+  window.upaAlert = (message) => showAppAlert(message);
+  window.upaConfirm = (message, acceptLabel = "Confirmar") =>
+    showAppDialog({
+      title: "Confirme a operação",
+      message,
+      confirm: true,
+      acceptLabel,
+    });
+  window.upaPrompt = (message, value = "", multiline = String(value).includes("\n")) =>
+    showAppDialog({ title: "Editar informação", message, value, multiline });
+  window.alert = window.upaAlert;
   const storage = window.localStorage;
   const prototype = Storage.prototype;
   const originalGetItem = prototype.getItem;
@@ -267,6 +397,8 @@
     trigger.type = "button";
     trigger.textContent = "Histórico (7 dias)";
     trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.title =
+      "Histórico temporário: os dados são excluídos automaticamente após 7 dias da última atualização";
 
     const overlay = document.createElement("div");
     overlay.className = "upa-history-overlay";
@@ -275,6 +407,10 @@
       '<section class="upa-history-dialog" role="dialog" aria-modal="true" aria-labelledby="upa-history-title">' +
       '<header class="upa-history-header"><div><h2 id="upa-history-title">Histórico de pacientes</h2><p>Registros disponíveis por 7 dias após a última atualização.</p></div>' +
       '<button class="upa-history-close" type="button" aria-label="Fechar histórico">×</button></header>' +
+      '<aside class="upa-history-retention" role="alert" aria-live="polite">' +
+      '<strong>Alerta de exclusão</strong>' +
+      '<span class="upa-history-retention-text">Calculando a próxima exclusão dos registros...</span>' +
+      '</aside>' +
       '<div class="upa-history-filters" role="search" aria-label="Filtros do histórico">' +
       '<label class="upa-history-search">Buscar paciente ou prontuário<input class="upa-history-query" type="search" placeholder="Digite para buscar" autocomplete="off"></label>' +
       '<label>Atualizado a partir de<input class="upa-history-from" type="date"></label>' +
@@ -307,6 +443,7 @@
     const sectorInput = overlay.querySelector(".upa-history-sector");
     const bedInput = overlay.querySelector(".upa-history-bed");
     const printAllButton = overlay.querySelector(".upa-history-print-all");
+    const retentionText = overlay.querySelector(".upa-history-retention-text");
     const pending = new Map();
     let requestCounter = 0;
     let toastTimer;
@@ -428,6 +565,21 @@
       printAllButton.disabled = filteredRecords.length === 0;
       printAllButton.textContent = `Imprimir histórico (${filteredRecords.length})`;
 
+      const expirationDates = historyRecords
+        .map((record) => new Date(record.expires_at).getTime())
+        .filter((value) => Number.isFinite(value));
+      if (expirationDates.length) {
+        const earliest = new Date(Math.min(...expirationDates)).toLocaleString("pt-BR");
+        const latest = new Date(Math.max(...expirationDates)).toLocaleString("pt-BR");
+        retentionText.textContent =
+          earliest === latest
+            ? `Este histórico será excluído do banco de dados em ${earliest}. Imprima agora qualquer informação que precise ser preservada.`
+            : `Este histórico será excluído do banco de dados entre ${earliest} e ${latest}. Imprima agora qualquer informação que precise ser preservada.`;
+      } else {
+        retentionText.textContent =
+          "Nenhum registro ativo no momento. Ao receber novos dados, eles serão automaticamente excluídos após 7 dias.";
+      }
+
       if (filteredRecords.length === 0) {
         message.textContent = historyRecords.length
           ? "Nenhum registro corresponde aos filtros."
@@ -496,7 +648,7 @@
         .join("");
 
       popup.document.write(
-        `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de ${escapeHtml(systemNames[systemId])}</title><style>*{box-sizing:border-box}body{margin:24px;font:12px Arial,sans-serif;color:#172033}h1{margin:0 0 6px;color:#1e40af;font-size:20px}.summary{margin:0 0 16px;color:#5b677a}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:8px;border:1px solid #d7dfeb;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead{display:table-header-group}th{background:#286b9f;color:#fff;font-size:11px}tbody tr:nth-child(even){background:#f1f3f5}tr{break-inside:avoid} @page{size:landscape;margin:10mm}@media print{body{margin:0}}</style></head><body><h1>Histórico — ${escapeHtml(systemNames[systemId])}</h1><p class="summary">${records.length} registro(s), conforme os filtros aplicados.</p><table><thead><tr><th>Paciente</th><th>Prontuário</th><th>Setor</th><th>Leito</th><th>Atualizado</th><th>Expira</th></tr></thead><tbody>${rows}</tbody></table></body></html>`,
+        `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Histórico de ${escapeHtml(systemNames[systemId])}</title><style>*{box-sizing:border-box}body{margin:24px;font:12px Arial,sans-serif;color:#172033}h1{margin:0 0 6px;color:#1e40af;font-size:20px}.summary{margin:0 0 12px;color:#5b677a}.notice{margin:0 0 16px;padding:10px 12px;border:1px solid #f2c94c;border-radius:6px;background:#fffbe6;color:#6b5708}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:8px;border:1px solid #d7dfeb;text-align:left;vertical-align:top;overflow-wrap:anywhere}thead{display:table-header-group}th{background:#286b9f;color:#fff;font-size:11px}tbody tr:nth-child(even){background:#f1f3f5}tr{break-inside:avoid} @page{size:landscape;margin:10mm}@media print{body{margin:0}}</style></head><body><h1>Histórico — ${escapeHtml(systemNames[systemId])}</h1><p class="notice"><b>Alerta de retenção:</b> estes dados são temporários e serão excluídos automaticamente do banco de dados após 7 dias da última atualização. Preserve apenas as informações necessárias antes da exclusão.</p><p class="summary">${records.length} registro(s) · Impressão em ${escapeHtml(new Date().toLocaleString("pt-BR"))} · Conforme os filtros aplicados.</p><table><thead><tr><th>Paciente</th><th>Prontuário</th><th>Setor</th><th>Leito</th><th>Atualizado</th><th>Excluído automaticamente em</th></tr></thead><tbody>${rows}</tbody></table></body></html>`,
       );
       popup.document.close();
       popup.focus();
@@ -711,6 +863,12 @@
       addSectionNavigation();
       makeHeaderLogosNavigable();
       addHistoryInterface();
+      if (window.parent !== window) {
+        window.parent.postMessage(
+          { type: "upa-clinical-settings-access-request", systemId },
+          window.location.origin,
+        );
+      }
       if (!form) return;
 
       const saved = storage.getItem(`${prefix}__form_state`);

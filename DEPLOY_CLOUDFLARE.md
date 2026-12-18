@@ -26,7 +26,8 @@ Antes de publicar, valide o portal e cada formulário em um ambiente de homologa
 ## Dados e integração
 
 - Execute `supabase/schema.sql` no SQL Editor do projeto Supabase antes de abrir o portal. O script cria quatro tabelas separadas com RLS para registros autenticados.
-- Substitua `__ADMIN_EMAIL__` em `supabase/profile-management.sql` pelo e-mail da conta administradora já existente em **Authentication → Users** antes de executar o script. Essa conta será o administrador principal; os usuários gerenciados recebem permissões de acesso através da interface.
+- Confirme que `upa.ucs@hotmail.com` existe em **Authentication → Users** e execute `supabase/profile-management.sql` para configurá-la como administradora principal.
+- Execute `supabase/clinical-settings.sql` depois do script de perfis. Ele migra as preferências de Processo de Enfermagem e SAE para uma tabela separada com RLS, permitindo gravá-las somente à conta principal.
 - Execute `supabase/security-hardening.sql` para que as views de indicadores respeitem as políticas RLS e não possam ser consultadas anonimamente.
 - Publique `supabase/functions/manage-users` separadamente com `supabase functions deploy manage-users`. A função exige sessão autenticada e valida o perfil administrador antes de usar privilégios de servidor. Nunca adicione `service_role` às variáveis do Cloudflare Pages.
 - Cada sistema mantém uma linha compartilhada JSONB na tabela correspondente. O estado local anterior é enviado à tabela na primeira abertura quando ainda não existe registro remoto.

@@ -12,7 +12,9 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Preencha `VITE_SUPABASE_PUBLISHABLE_KEY` em `.env.local` com a chave pública anon/publishable do projeto. Antes do primeiro acesso, execute `supabase/schema.sql` no SQL Editor do Supabase. Nunca use a chave `service_role` no aplicativo.
+Preencha `VITE_SUPABASE_PUBLISHABLE_KEY` em `.env.local` com a chave pública anon/publishable do projeto. Antes do primeiro acesso, execute `supabase/schema.sql` e `supabase/profile-management.sql` no SQL Editor do Supabase. A conta `upa.ucs@hotmail.com` deve existir em **Authentication → Users**. Nunca use a chave `service_role` no aplicativo.
+
+Para restringir as configurações de **Processo de Enfermagem** e **SAE** à conta administradora principal, execute também `supabase/clinical-settings.sql` depois de `supabase/profile-management.sql`. O script migra as configurações atuais para uma tabela própria com RLS, remove-as dos dados clínicos compartilhados e designa `upa.ucs@hotmail.com` como administrador principal. Ele falha explicitamente se a conta Auth ainda não existir.
 
 Para ativar o histórico clínico de 7 dias, execute também `supabase/history.sql` no SQL Editor. Esse script cria a tabela protegida por RLS, permite apenas leitura/inserção/atualização para usuários autorizados e agenda a exclusão horária de registros vencidos com a extensão `pg_cron`. O navegador não tem permissão para excluir registros.
 
@@ -59,14 +61,15 @@ As quatro primeiras telas continuam implementadas nos HTMLs originais e são abe
 
 ## Supabase e acesso
 
-- Os sistemas clínicos e os painéis protegidos exigem login por e-mail e senha do Supabase Auth. O script `supabase/profile-management.sql` prepara o perfil administrador principal; configure `__ADMIN_EMAIL__` com uma conta existente em **Authentication → Users** antes de executá-lo.
-- A página inicial, a lista de sistemas, os ramais e o chamado são públicos. Para abrir os sistemas, gerenciar perfis ou acessar indicadores é necessário entrar; **Indicadores** aparece somente para perfis ativos autorizados. A conta configurada em `__ADMIN_EMAIL__` recebe o perfil de administrador principal ao executar o script de perfis.
+- Os sistemas clínicos e os painéis protegidos exigem login por e-mail e senha do Supabase Auth. O script `supabase/profile-management.sql` configura `upa.ucs@hotmail.com` como perfil administrador principal; essa conta deve existir em **Authentication → Users** antes da execução.
+- A página inicial, a lista de sistemas, os ramais e o chamado são públicos. Para abrir os sistemas, gerenciar perfis ou acessar indicadores é necessário entrar; **Indicadores** aparece somente para perfis ativos autorizados. A conta `upa.ucs@hotmail.com` recebe o perfil de administrador principal ao executar o script de perfis.
 - O login não é restaurado após recarregar ou reabrir o portal: cada carregamento exige autenticação novamente. A sessão fica somente em memória; o portal também remove uma sessão persistida por versões anteriores e limpa o cache local dos sistemas.
 - Desative o cadastro público de usuários no Supabase. Novas contas devem ser criadas pelo gerenciamento de perfis, com uma conta individual por profissional; habilite MFA quando disponível.
 - As tabelas `cabecalho_paciente`, `mapa_dietas`, `processo_enfermagem` e `sae_enfermagem` têm políticas RLS; somente UUIDs cadastrados e habilitados em `upa_authorized_users` podem ler e gravar.
 - `public.eventos_adversos` e `public.pesquisa_satisfacao` só permitem leitura autenticada a perfis ativos com `can_view_indicators = true`. O script de perfis revoga leitura de `anon`/`public` nessas tabelas e adiciona uma política restritiva para que políticas permissivas antigas não abram o acesso.
 - Execute `supabase/security-hardening.sql` no SQL Editor para configurar as views de indicadores como `security_invoker` e remover a leitura de `anon`/`public`; usuários autenticados continuam sujeitos às políticas RLS das tabelas base.
 - Cada tabela guarda o estado do respectivo sistema em uma linha compartilhada (`id = 'shared'`, coluna `payload` JSONB). O mapa de dietas e os formulários são sincronizados quando há alterações.
+- As preferências de configuração de Processo de Enfermagem e SAE ficam em `public.upa_clinical_settings`, separadas dos dados compartilhados. Usuários autorizados podem lê-las para exibir as telas; somente o administrador principal ativo `upa.ucs@hotmail.com` pode gravar alterações, conforme RLS. Execute `supabase/clinical-settings.sql` para aplicar essa proteção.
 - Os dados clínicos e o histórico são compartilhados entre todos os usuários autorizados. Contas individuais permitem identificar o usuário que gravou cada registro, mas não evitam que alterações simultâneas na mesma tela se sobrescrevam.
 - Os dados locais existentes são migrados para a tabela correspondente na primeira abertura quando a tabela ainda não possui uma linha.
 - Ao abrir o portal ou sair, o cache ativo (`upa:`) dos quatro sistemas é removido. Chaves antigas sem esse prefixo são mantidas para permitir a migração de dados ainda não sincronizados; confirme que foram migradas antes de limpar esses dados ou compartilhar o dispositivo. As páginas clínicas devem ser abertas dentro do portal autenticado.
@@ -76,7 +79,7 @@ As quatro primeiras telas continuam implementadas nos HTMLs originais e são abe
 
 ## Gestão de perfis e acesso aos indicadores
 
-1. Substitua `__ADMIN_EMAIL__` em `supabase/profile-management.sql` pelo e-mail da conta administradora já existente em **Authentication → Users**. No SQL Editor do Supabase, execute primeiro `supabase/schema.sql` e depois `supabase/profile-management.sql`. O segundo script cria `public.upa_user_profiles`, importa os usuários que já estão em `upa_authorized_users`, prepara o administrador principal e protege a leitura das duas tabelas dos indicadores. Ele para com erro claro se a conta principal ou uma das tabelas dos indicadores não existir.
+1. Confirme que `upa.ucs@hotmail.com` existe em **Authentication → Users**. No SQL Editor do Supabase, execute `supabase/schema.sql`, depois `supabase/profile-management.sql` e, por fim, `supabase/clinical-settings.sql`. O script de perfis cria `public.upa_user_profiles`, importa os usuários já autorizados, prepara o administrador principal e protege a leitura das duas tabelas de indicadores. O script de configurações migra as preferências SAE/Processo e restringe sua gravação por RLS.
 2. Na pasta `Mapa-De-Dietas`, vincule o CLI ao projeto e publique a Edge Function:
 
    ```powershell

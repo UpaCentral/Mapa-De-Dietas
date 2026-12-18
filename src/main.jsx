@@ -396,9 +396,14 @@ function HomePage({
   );
 }
 
-function LegacyApp({ app, session }) {
+function LegacyApp({ app, session, userProfile, profileLoading }) {
   const src = `${baseUrl}legacy/${encodeURIComponent(app.file)}`;
   const frameRef = React.useRef(null);
+  const isPrimaryClinicalAdmin =
+    userProfile?.is_primary_admin === true &&
+    userProfile?.is_active === true &&
+    userProfile?.email?.trim().toLocaleLowerCase("pt-BR") === "upa.ucs@hotmail.com" &&
+    session.user.email?.trim().toLocaleLowerCase("pt-BR") === "upa.ucs@hotmail.com";
   const [loadError, setLoadError] = React.useState("");
   const [syncError, setSyncError] = React.useState("");
   const [loaded, setLoaded] = React.useState(false);
@@ -407,13 +412,16 @@ function LegacyApp({ app, session }) {
 
   React.useEffect(() => {
     let active = true;
+    if (profileLoading) return () => {
+      active = false;
+    };
     setLoaded(false);
     setFrameLoaded(false);
     setLoadError("");
     setSyncError("");
     setSyncStatus("Carregando os dados...");
 
-    loadSystemState(app.id, session.user.id)
+    loadSystemState(app.id, session.user.id, isPrimaryClinicalAdmin)
       .then(() => {
         if (active) setLoaded(true);
       })
@@ -426,7 +434,7 @@ function LegacyApp({ app, session }) {
     return () => {
       active = false;
     };
-  }, [app.id, session.user.id]);
+  }, [app.id, isPrimaryClinicalAdmin, profileLoading, session.user.id]);
 
   React.useEffect(() => {
     if (!loaded) return undefined;
@@ -548,6 +556,14 @@ function LegacyApp({ app, session }) {
         return;
       }
 
+      if (event.data.type === "upa-clinical-settings-access-request") {
+        replyToClinicalApp({
+          type: "upa-clinical-settings-access",
+          isPrimaryAdmin: isPrimaryClinicalAdmin,
+        });
+        return;
+      }
+
       if (
         event.data.type === "upa-patient-history-list" ||
         event.data.type === "upa-patient-history-save"
@@ -561,7 +577,13 @@ function LegacyApp({ app, session }) {
       setSyncStatus("Salvando no banco de dados...");
       timeout = window.setTimeout(() => {
         saveQueue = saveQueue
-          .then(() => saveLoadedSystemState(app.id, session.user.id))
+          .then(() =>
+            saveLoadedSystemState(
+              app.id,
+              session.user.id,
+              isPrimaryClinicalAdmin,
+            ),
+          )
           .then(() => {
             if (active) {
               setSyncError("");
@@ -590,8 +612,11 @@ function LegacyApp({ app, session }) {
       window.clearTimeout(timeout);
       window.removeEventListener("message", onStorageChange);
     };
-  }, [app.id, loaded, session.user.id]);
+  }, [app.id, isPrimaryClinicalAdmin, loaded, session.user.id]);
 
+  if (profileLoading) {
+    return <LoadingScreen message="Verificando permissões..." />;
+  }
   if (loadError) {
     return (
       <main className="not-found" role="alert">
@@ -624,6 +649,14 @@ function LegacyApp({ app, session }) {
         onLoad={() => {
           setFrameLoaded(true);
           setSyncStatus("Dados sincronizados");
+          frameRef.current?.contentWindow?.postMessage(
+            {
+              type: "upa-clinical-settings-access",
+              systemId: app.id,
+              isPrimaryAdmin: isPrimaryClinicalAdmin,
+            },
+            window.location.origin,
+          );
         }}
       />
       {frameLoaded && (
@@ -639,7 +672,11 @@ function LegacyApp({ app, session }) {
               type="button"
               onClick={() => {
                 setSyncStatus("Tentando salvar novamente...");
-                saveLoadedSystemState(app.id, session.user.id)
+                saveLoadedSystemState(
+                  app.id,
+                  session.user.id,
+                  isPrimaryClinicalAdmin,
+                )
                   .then(() => {
                     setSyncError("");
                     setSyncStatus("Salvo no banco de dados");
@@ -1399,7 +1436,8 @@ function SupabaseSetup() {
           Configure a URL e a chave pública do Supabase no arquivo
           {" "}<code>.env.local</code>, aplique os scripts
           {" "}<code>supabase/schema.sql</code> e
-          {" "}<code>supabase/profile-management.sql</code> e reinicie o projeto.
+          {" "}<code>supabase/profile-management.sql</code> e
+          {" "}<code>supabase/clinical-settings.sql</code> e reinicie o projeto.
         </p>
         <p>
           Use somente a chave pública anon/publishable. Nunca coloque uma chave
@@ -1530,12 +1568,22 @@ function App() {
     setLoginLoading(true);
     setAuthError("");
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-      if (error) setAuthError(error.message);
-      else navigate(location.pathname === "/login" ? "/" : location.pathname, { replace: true });
+      if (error) {
+        setAuthError(error.message);
+      } else if (!data.session) {
+        throw new Error("O Supabase autenticou a conta sem retornar uma sessão.");
+      } else {
+        sessionUserIdRef.current = data.session.user.id;
+        setUserProfile(null);
+        setProfileError("");
+        setProfileLoading(true);
+        setSession(data.session);
+        navigate("/", { replace: true });
+      }
     } catch (error) {
       setAuthError(error.message || "Não foi possível entrar.");
     } finally {
@@ -1610,7 +1658,15 @@ function App() {
         <Route
           key={id}
           path={`/apps/${id}`}
-          element={<LegacyApp key={id} app={app} session={session} />}
+          element={
+            <LegacyApp
+              key={id}
+              app={app}
+              session={session}
+              userProfile={userProfile}
+              profileLoading={profileLoading}
+            />
+          }
         />
       ))}
       <Route path="*" element={<NotFound />} />

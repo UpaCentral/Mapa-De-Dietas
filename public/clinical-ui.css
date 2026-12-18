@@ -132,6 +132,10 @@
     cursor: pointer;
   }
 
+  html[data-clinical-ui] .admin-settings-trigger[hidden] {
+    display: none !important;
+  }
+
   html[data-clinical-ui] .upa-history-trigger {
     position: static;
     flex: 0 0 auto;
@@ -163,6 +167,129 @@
 
   html[data-clinical-ui] .upa-history-trigger:hover {
     filter: brightness(0.94);
+  }
+
+  html[data-clinical-ui] .upa-app-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1200;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 14px 18px;
+    border: 1px solid #b8c9e2;
+    border-left: 5px solid var(--color-brand-600, #1d4ed8);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--color-ink, #172033);
+    box-shadow: 0 14px 36px rgb(15 35 65 / 20%);
+    font-size: 14px;
+    line-height: 1.45;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+
+  html[data-clinical-ui] .upa-app-toast-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgb(15 23 42 / 58%);
+    backdrop-filter: blur(4px);
+  }
+
+  html[data-clinical-ui] .upa-app-dialog {
+    width: min(460px, 100%);
+    padding: 24px;
+    border: 1px solid var(--color-border, #d7dfeb);
+    border-radius: 16px;
+    background: var(--color-surface, #fff);
+    color: var(--color-ink, #172033);
+    box-shadow: 0 24px 70px rgb(15 35 65 / 28%);
+    animation: upa-dialog-enter .18s ease-out;
+  }
+
+  @keyframes upa-dialog-enter {
+    from { opacity: 0; transform: translateY(8px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-title {
+    margin: 0 0 9px;
+    color: var(--color-brand-700, #1e40af);
+    font-size: 19px;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-message {
+    margin: 0;
+    color: var(--color-muted, #475467);
+    font-size: 14px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-input {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    margin-top: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border, #b8c0cc);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--color-ink, #172033);
+    font: inherit;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog textarea.upa-app-dialog-input {
+    min-height: 180px;
+    resize: vertical;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-actions button {
+    min-height: 40px;
+    margin: 0;
+    padding: 9px 16px;
+    border: 1px solid var(--color-border, #d7dfeb);
+    border-radius: 8px;
+    background: #f3f6fa;
+    color: #344054;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-actions .upa-app-dialog-accept {
+    border-color: var(--color-brand-600, #1d4ed8);
+    background: var(--color-brand-600, #1d4ed8);
+    color: #fff;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-actions .upa-app-dialog-danger {
+    border-color: #b42318;
+    background: #b42318;
+  }
+
+  html[data-clinical-ui] .upa-app-dialog-actions button:focus-visible,
+  html[data-clinical-ui] .upa-app-dialog-input:focus-visible {
+    outline: 3px solid rgb(29 78 216 / 25%);
+    outline-offset: 2px;
   }
 
   html[data-clinical-ui] .upa-history-overlay {
@@ -223,6 +350,25 @@
     background: var(--color-canvas, #f3f6fa);
     color: var(--color-ink, #172033);
     font-size: 22px;
+  }
+
+  html[data-clinical-ui] .upa-history-retention {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 14px 22px 0;
+    padding: 11px 13px;
+    border: 1px solid #efc86a;
+    border-radius: 10px;
+    background: #fff8dc;
+    color: #6b5708;
+    font-size: 13px;
+    line-height: 1.42;
+  }
+
+  html[data-clinical-ui] .upa-history-retention strong {
+    flex: 0 0 auto;
+    color: #7a5312;
   }
 
   html[data-clinical-ui] .upa-history-filters {
@@ -663,7 +809,9 @@
 
   html[data-clinical-ui] .upa-history-trigger,
   html[data-clinical-ui] .upa-history-overlay,
-  html[data-clinical-ui] .upa-history-toast {
+  html[data-clinical-ui] .upa-history-toast,
+  html[data-clinical-ui] .upa-app-toast,
+  html[data-clinical-ui] .upa-app-dialog-overlay {
     display: none !important;
   }
 }
@@ -689,6 +837,10 @@
 
   html[data-clinical-ui] .upa-history-header {
     padding: 16px 14px 12px;
+  }
+
+  html[data-clinical-ui] .upa-history-retention {
+    margin: 12px 14px 0;
   }
 
   html[data-clinical-ui] .upa-history-message {

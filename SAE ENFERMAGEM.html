@@ -173,7 +173,7 @@ textarea{min-height:66px;resize:vertical}
       </div>
     </div>
     <div class="actions">
-      <button class="ghost" onclick="abrirConfig()">Configurações</button>
+      <button class="ghost admin-settings-trigger" type="button" onclick="abrirConfig()" hidden>Configurações</button>
       <button class="ghost" onclick="limpar()">Limpar</button>
       <button class="secondary" onclick="autoCompletarNormal()">Preencher padrão normal</button>
       <button class="primary" onclick="gerarImpressao();window.print()">Imprimir / Salvar PDF</button>
@@ -187,13 +187,6 @@ textarea{min-height:66px;resize:vertical}
       <h2>Configurações do dashboard</h2>
       <button class="ghost" type="button" onclick="fecharConfig()">Fechar</button>
     </div>
-    <div id="configLock">
-      <label>Senha<input id="configSenhaEntrada" type="password" placeholder="Digite a senha"></label>
-      <div class="modal-actions">
-        <button class="secondary" type="button" onclick="desbloquearConfig()">Entrar</button>
-      </div>
-      <p class="small">Senha inicial: 1234</p>
-    </div>
     <div id="configForm" style="display:none">
       <div class="grid-2">
         <label>Título do dashboard<input id="cfgTitulo"></label>
@@ -202,7 +195,6 @@ textarea{min-height:66px;resize:vertical}
         <label>Cidade/UF<input id="cfgCidade"></label>
         <label>Endereço<input id="cfgEndereco"></label>
         <label>CEP<input id="cfgCep"></label>
-        <label>Nova senha<input id="cfgSenhaNova" type="password" placeholder="Deixe em branco para manter"></label>
       </div>
       <div class="admin-box">
         <h3>Acrescentar campo na SAE</h3>
@@ -463,16 +455,20 @@ textarea{min-height:66px;resize:vertical}
 
 <script>
 const ids=['dataHora','setor','leito','registro','paciente','nasc','idade','sexo','mae','admissao','diagnostico','cid','situacaoAtual','comorb','alergias','medicamentos','historia','procedimentos','internacao','dataAltaInternacao','diasAltaInternacao','isolamento','tipoIsolamento','sinan','pa','fc','fr','temp','hgt','saturacao','glasgowStatus','glasgowOcular','glasgowVerbal','glasgowMotora','glasgow','rass','pupilar','pupilarReatividade','pupilarObs','oxigenacao','respSuporte','o2Litros','vmTuboNumero','vmCl','vmPeep','vmFio2','vmCuff','dieta','diurese','diureseVolume','evacuacao','torax','abdome','pulso','extremidades','tissular','mobilidade','lpp','tipoLpp','cuidadosLpp','queimadura','queimaduraPercentual','queimaduraCuidados','acesso','localAcesso','dataAcesso','statusAcesso','infusoes','maddox','braden','morse','humpty','fugulin','diagVent','diagCardio','diagTissular','diagNutrição','diagMobilidade','diagOutros','obs','obsTecnicos','enf','coren'];
-const configPadrao={titulo:'SAE - Sistematização da Assistência de Enfermagem',subtitulo:'UPA 24h Central | FUCS',instituicao:'UPA 24h Central',cidade:'Caxias do Sul - RS',endereco:'Rua Marechal Floriano, 433 - Centro',cep:'95.020-371',senha:'1234'};
+const configPadrao={titulo:'SAE - Sistematização da Assistência de Enfermagem',subtitulo:'UPA 24h Central | FUCS',instituicao:'UPA 24h Central',cidade:'Caxias do Sul - RS',endereco:'Rua Marechal Floriano, 433 - Centro',cep:'95.020-371'};
 let editandoSae=false;
 const originaisSae={};
 function el(id){return document.getElementById(id)}
 function v(id){return el(id)?.value || ''}
 function getConfig(){
-  try{return {...configPadrao,...JSON.parse(localStorage.getItem('saeConfig')||'{}')}}
+  try{
+    const config={...configPadrao,...JSON.parse(localStorage.getItem('saeConfig')||'{}')};
+    delete config.senha;
+    return config;
+  }
   catch(e){return {...configPadrao}}
 }
-function setConfig(c){localStorage.setItem('saeConfig',JSON.stringify(c));aplicarConfig()}
+function setConfig(c){if(!globalThis.upaIsPrimaryAdmin)return;delete c.senha;localStorage.setItem('saeConfig',JSON.stringify(c));aplicarConfig()}
 function aplicarConfig(){
   const c=getConfig();
   document.title='SAE - '+c.instituicao;
@@ -480,11 +476,9 @@ function aplicarConfig(){
   el('appSubtitle').textContent=c.subtitulo;
 }
 function abrirConfig(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   el('configModal').classList.add('open');
-  el('configLock').style.display='block';
-  el('configForm').style.display='none';
-  el('configSenhaEntrada').value='';
-  setTimeout(()=>el('configSenhaEntrada').focus(),50);
+  el('configForm').style.display='block';
 }
 function fecharConfig(){el('configModal').classList.remove('open')}
 function preencherConfigForm(){
@@ -496,26 +490,19 @@ function preencherConfigForm(){
   el('cfgCidade').value=c.cidade;
   el('cfgEndereco').value=c.endereco;
   el('cfgCep').value=c.cep;
-  el('cfgSenhaNova').value='';
   preencherSecoesConfig();
   preencherListasConfig();
 }
-function desbloquearConfig(){
-  const c=getConfig();
-  if(v('configSenhaEntrada')!==c.senha){alert('Senha incorreta.');return}
-  preencherConfigForm();
-  el('configLock').style.display='none';
-  el('configForm').style.display='block';
-}
 function salvarConfig(){
-  const atual=getConfig();
-  const novo={titulo:v('cfgTitulo'),subtitulo:v('cfgSubtitulo'),instituicao:v('cfgInstituicao'),cidade:v('cfgCidade'),endereco:v('cfgEndereco'),cep:v('cfgCep'),senha:v('cfgSenhaNova')||atual.senha};
+  if(!globalThis.upaIsPrimaryAdmin)return;
+  const novo={titulo:v('cfgTitulo'),subtitulo:v('cfgSubtitulo'),instituicao:v('cfgInstituicao'),cidade:v('cfgCidade'),endereco:v('cfgEndereco'),cep:v('cfgCep')};
   setConfig(novo);
   fecharConfig();
   alert('Configurações salvas.');
 }
-function restaurarConfigPadrao(){
-  if(!confirm('Restaurar os dados padrão do dashboard?'))return;
+async function restaurarConfigPadrao(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
+  if(!await globalThis.upaConfirm('Restaurar os dados padrão do dashboard?'))return;
   setConfig({...configPadrao});
   preencherConfigForm();
 }
@@ -523,17 +510,17 @@ function getEdicoesSae(){
   try{return JSON.parse(localStorage.getItem('saeEdicoes')||'{}')}
   catch(e){return {}}
 }
-function setEdicoesSae(edicoes){localStorage.setItem('saeEdicoes',JSON.stringify(edicoes))}
+function setEdicoesSae(edicoes){if(!globalThis.upaIsPrimaryAdmin)return;localStorage.setItem('saeEdicoes',JSON.stringify(edicoes))}
 function getOcultosSae(){
   try{return JSON.parse(localStorage.getItem('saeOcultos')||'[]')}
   catch(e){return []}
 }
-function setOcultosSae(ocultos){localStorage.setItem('saeOcultos',JSON.stringify(ocultos))}
+function setOcultosSae(ocultos){if(!globalThis.upaIsPrimaryAdmin)return;localStorage.setItem('saeOcultos',JSON.stringify(ocultos))}
 function getCamposSae(){
   try{return JSON.parse(localStorage.getItem('saeCampos')||'[]')}
   catch(e){return []}
 }
-function setCamposSae(campos){localStorage.setItem('saeCampos',JSON.stringify(campos))}
+function setCamposSae(campos){if(!globalThis.upaIsPrimaryAdmin)return;localStorage.setItem('saeCampos',JSON.stringify(campos))}
 function textoDireto(node){
   const t=Array.from(node.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
   return t?t.textContent.trim():node.textContent.trim();
@@ -652,6 +639,7 @@ function preencherOpcoesRemover(){
   alvo.value=atual;
 }
 function adicionarOpcaoLista(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   const id=v('cfgListaAlvo');
   const texto=v('cfgNovaOpcao').trim();
   if(!id){alert('Escolha uma lista.');return}
@@ -674,13 +662,14 @@ function adicionarOpcaoLista(){
   preencherOpcoesRemover();
   alert('Opção acrescentada.');
 }
-function removerOpcaoLista(){
+async function removerOpcaoLista(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   const id=v('cfgListaAlvo');
   const linha=v('cfgOpcaoRemover');
   if(!id){alert('Escolha uma lista.');return}
   if(!linha){alert('Escolha a opção que deseja excluir.');return}
   const parsed=parseOptionLine(linha);
-  if(!confirm('Excluir a opção "'+(parsed.text||parsed.value)+'" desta lista?'))return;
+  if(!await globalThis.upaConfirm('Excluir a opção "'+(parsed.text||parsed.value)+'" desta lista?'))return;
   const key='opcoes:'+id;
   const edicoes=getEdicoesSae();
   const linhas=linhasDaLista(id).filter(x=>x!==linha);
@@ -725,13 +714,14 @@ function aplicarEdicoesSae(){
   preencherSecoesConfig();
   preencherListasConfig();
 }
-function editarItemSae(node){
+async function editarItemSae(node){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   const edicoes=getEdicoesSae();
   const key=node.dataset.editKey;
-  const acao=prompt('Digite o que deseja fazer com este item:\neditar = alterar texto/opções\napagar = ocultar da SAE\ncancelar = sair','editar');
+  const acao=await globalThis.upaPrompt('Digite o que deseja fazer com este item:\neditar = alterar texto/opções\napagar = ocultar da SAE\ncancelar = sair','editar');
   if(!acao||acao.toLowerCase()==='cancelar')return;
   if(acao.toLowerCase()==='apagar'||acao.toLowerCase()==='ocultar'){
-    if(!confirm('Ocultar este item da SAE? Você pode restaurar depois nas configurações.'))return;
+    if(!await globalThis.upaConfirm('Ocultar este item da SAE? Você pode restaurar depois nas configurações.'))return;
     const ocultos=getOcultosSae();
     if(!ocultos.includes(key))ocultos.push(key);
     setOcultosSae(ocultos);
@@ -740,15 +730,15 @@ function editarItemSae(node){
   }
   let novo=null;
   if(node.dataset.editType==='options'){
-    novo=prompt('Edite as opções, uma por linha. Em escalas, mantenha o formato valor = texto.',edicoes[key]||optionLines(node));
+    novo=await globalThis.upaPrompt('Edite as opções, uma por linha. Em escalas, mantenha o formato valor = texto.',edicoes[key]||optionLines(node),true);
     if(novo===null)return;
     edicoes[key]=novo;
   }else if(node.dataset.editType==='placeholder'){
-    novo=prompt('Novo texto de exemplo do campo:',edicoes[key]||node.getAttribute('placeholder')||'');
+    novo=await globalThis.upaPrompt('Novo texto de exemplo do campo:',edicoes[key]||node.getAttribute('placeholder')||'');
     if(novo===null)return;
     edicoes[key]=novo;
   }else{
-    novo=prompt('Novo texto:',edicoes[key]||textoDireto(node));
+    novo=await globalThis.upaPrompt('Novo texto:',edicoes[key]||textoDireto(node));
     if(novo===null)return;
     edicoes[key]=novo;
   }
@@ -756,6 +746,7 @@ function editarItemSae(node){
   aplicarEdicoesSae();
 }
 function adicionarCampoSae(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   const nome=v('cfgNovoCampoNome').trim();
   if(!nome){alert('Informe o nome do campo.');return}
   const campos=getCamposSae();
@@ -767,17 +758,20 @@ function adicionarCampoSae(){
   alert('Campo acrescentado na SAE.');
 }
 function ativarEdicaoSae(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   editandoSae=true;
   aplicarEdicoesSae();
   document.body.classList.add('edit-sae');
   fecharConfig();
 }
 function desativarEdicaoSae(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
   editandoSae=false;
   document.body.classList.remove('edit-sae');
 }
-function limparEdicoesSae(){
-  if(!confirm('Restaurar todos os textos, botões, opções, campos acrescentados e itens apagados da SAE?'))return;
+async function limparEdicoesSae(){
+  if(!globalThis.upaIsPrimaryAdmin)return;
+  if(!await globalThis.upaConfirm('Restaurar todos os textos, botões, opções, campos acrescentados e itens apagados da SAE?'))return;
   localStorage.removeItem('saeEdicoes');
   localStorage.removeItem('saeOcultos');
   localStorage.removeItem('saeCampos');
@@ -912,7 +906,7 @@ function gerarImpressao(){
   p+='<div class="page landscape-page">'+pgHeader()+'<div class="title">Prescrição de Enfermagem</div><div class="printGrid">'+alertasPrint()+'</div><table class="printTable"><thead><tr><th>Prescrição</th><th>Aprazamento</th><th>Início</th><th>Horários</th></tr></thead><tbody>'+prescRows()+'</tbody></table><br><b>Observações para passagem de plantão dos técnicos:</b><div class="obsBox">'+esc(v('obsTecnicos'))+'</div><div class="sign">'+esc(v('enf'))+'<br>'+esc(v('coren'))+'<br>Enfermeiro responsável / assinatura e carimbo</div>'+pgFooter()+'</div>';
   el('printArea').innerHTML=p;
 }
-function limpar(){if(confirm('Limpar todos os campos?')){document.getElementById('saeForm').reset();document.querySelector('#prescTable tbody').innerHTML='';init()}}
+async function limpar(){if(await globalThis.upaConfirm('Limpar todos os campos?')){document.getElementById('saeForm').reset();document.querySelector('#prescTable tbody').innerHTML='';init()}}
 function init(){
   aplicarConfig();
   aplicarEdicoesSae();
@@ -926,7 +920,7 @@ function init(){
 }
 init();
 document.addEventListener('click',e=>{
-  if(!editandoSae)return;
+  if(!editandoSae||!globalThis.upaIsPrimaryAdmin)return;
   const alvo=e.target.closest('[data-edit-key]');
   if(!alvo||alvo.closest('#configModal'))return;
   e.preventDefault();

@@ -619,7 +619,7 @@ function idadeAuto(){
 }
 function salvar(){const dados={};document.querySelectorAll(".form input,.form select").forEach(i=>dados[i.id]=i.type==="checkbox"?i.checked:i.value);localStorage.setItem("cabPacienteMaoAmigaFinal",JSON.stringify(dados));}
 function carregar(){const dados=JSON.parse(localStorage.getItem("cabPacienteMaoAmigaFinal")||"{}");Object.keys(dados).forEach(id=>{const el=document.getElementById(id);if(!el)return;if(el.type==="checkbox")el.checked=dados[id];else el.value=dados[id];});atualizar();}
-function limpar(){if(!confirm("Limpar todos os dados?"))return;document.querySelectorAll(".form input,.form select").forEach(i=>{if(i.type==="checkbox")i.checked=false;else i.value="";});atualizar();}
+async function limpar(){if(!await globalThis.upaConfirm("Limpar todos os dados?"))return;document.querySelectorAll(".form input,.form select").forEach(i=>{if(i.type==="checkbox")i.checked=false;else i.value="";});atualizar();}
 carregar();
 </script>
 </body>

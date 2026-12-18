@@ -18,6 +18,21 @@ create table if not exists public.upa_user_profiles (
   )
 );
 
+alter table public.upa_user_profiles
+  drop constraint if exists upa_user_profiles_required_contact_check;
+-- Legacy imports have no creator; app-created profiles must include contact details.
+alter table public.upa_user_profiles
+  add constraint upa_user_profiles_required_contact_check
+  check (
+    is_primary_admin
+    or created_by is null
+    or (
+      cpf is not null
+      and phone is not null
+      and length(btrim(phone)) > 0
+    )
+  ) not valid;
+
 create index if not exists upa_user_profiles_created_by_idx
   on public.upa_user_profiles (created_by);
 create index if not exists upa_user_profiles_updated_by_idx
@@ -62,7 +77,7 @@ from auth.users as auth_user
 join public.upa_authorized_users as authorized_user
   on authorized_user.user_id = auth_user.id
 where auth_user.email is not null
-  and lower(auth_user.email) <> '__ADMIN_EMAIL__'
+  and lower(auth_user.email) <> 'upa.ucs@hotmail.com'
 on conflict (id) do nothing;
 
 grant select, insert, update
@@ -72,12 +87,8 @@ grant select, insert, update
 do $$
 declare
   primary_admin_id uuid;
-  primary_admin_email text := '__ADMIN_EMAIL__';
+  primary_admin_email text := 'upa.ucs@hotmail.com';
 begin
-  if primary_admin_email = '__ADMIN_EMAIL__' then
-    raise exception 'Replace __ADMIN_EMAIL__ with the email of an existing Auth user before running this script.';
-  end if;
-
   select id
   into primary_admin_id
   from auth.users
@@ -87,6 +98,13 @@ begin
   if primary_admin_id is null then
     raise exception 'Create or verify the configured administrator Auth user before running this script.';
   end if;
+
+  update public.upa_user_profiles
+  set is_primary_admin = false,
+      updated_by = primary_admin_id,
+      updated_at = now()
+  where is_primary_admin
+    and id <> primary_admin_id;
 
   insert into public.upa_user_profiles (
     id,
@@ -119,28 +137,6 @@ begin
   values (primary_admin_id, true)
   on conflict (user_id) do update
   set enabled = true;
-end
-$$;
-
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_constraint
-    where conrelid = 'public.upa_user_profiles'::regclass
-      and conname = 'upa_user_profiles_required_contact_check'
-  ) then
-    alter table public.upa_user_profiles
-      add constraint upa_user_profiles_required_contact_check
-      check (
-        is_primary_admin
-        or (
-          cpf is not null
-          and phone is not null
-          and length(btrim(phone)) > 0
-        )
-      ) not valid;
-  end if;
 end
 $$;
 

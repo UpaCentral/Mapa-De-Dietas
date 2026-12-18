@@ -17,9 +17,26 @@
   --danger:#ffe4e8;
 }
 body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
-.topbar{background:var(--orange);color:#fff;padding:12px 18px;font-size:21px;font-weight:700}
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:var(--orange);
+  color:#fff;
+  padding:12px 18px;
+  font-size:21px;
+  font-weight:700
+}
 .app{display:grid;grid-template-columns:360px 1fr;gap:14px;padding:14px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.form{
+  align-self:start;
+  position:sticky;
+  top:62px;
+  max-height:calc(100vh - 76px);
+  overflow-y:auto;
+  z-index:30
+}
 h2{font-size:18px;margin:0 0 12px}
 h3{font-size:15px;margin:16px 0 8px}
 label{display:block;font-size:12px;font-weight:700;margin-top:9px;color:#344054}
@@ -34,6 +51,13 @@ button{border:0;border-radius:6px;padding:10px;background:var(--orange);color:#f
 button.secondary{background:var(--green)}
 button.ghost{background:#edf1f5;color:#1f2937}
 button.danger{background:#b42318}
+.map-header{
+  position:sticky;
+  top:62px;
+  z-index:25;
+  background:#fff;
+  padding:0 0 10px
+}
 .summary{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:8px;margin-bottom:12px}
 .card{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff}
 .card .n{font-size:24px;font-weight:800;line-height:1}
@@ -44,7 +68,29 @@ button.danger{background:#b42318}
 .config-panel.open{display:block}
 .config-panel textarea{min-height:220px;font-family:Consolas,monospace;font-size:12px}
 .setor-section + .setor-section{border-top:12px solid var(--bg)}
-.setor-title{background:#e8eef5;color:#1f2937;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;padding:10px 12px;border-bottom:1px solid #c7d0dd}
+.setor-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  background:#e8eef5;
+  color:#1f2937;
+  font-size:14px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+  padding:8px 12px;
+  border-bottom:1px solid #c7d0dd
+}
+.setor-delete{
+  flex:0 0 auto;
+  padding:6px 10px;
+  border-radius:6px;
+  background:#b42318;
+  color:#fff;
+  font-size:12px
+}
+.setor-delete:hover{background:#912018}
 .print-header,.print-footer{display:none}
 table{width:100%;border-collapse:collapse;min-width:1040px}
 th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;font-size:13px;vertical-align:top}
@@ -57,10 +103,61 @@ tr.bloqueio{background:var(--danger)}
 .badge.jejum{background:#fff4d6;color:#93370d}
 .muted{color:var(--muted)}
 .empty{padding:28px;text-align:center;color:var(--muted)}
+.toast-container{
+  position:fixed;
+  top:18px;
+  right:18px;
+  z-index:1000;
+  width:min(390px,calc(100vw - 36px));
+  pointer-events:none;
+}
+.toast{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  padding:14px 15px;
+  border:1px solid #c9d6e5;
+  border-radius:12px;
+  background:#fff;
+  color:#1f2937;
+  box-shadow:0 14px 36px rgba(16,24,40,.18);
+  opacity:0;
+  transform:translateY(-10px);
+  transition:.22s ease;
+  pointer-events:auto;
+}
+.toast.visible{opacity:1;transform:translateY(0)}
+.toast-icon{
+  display:grid;
+  place-items:center;
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  background:#edf4ff;
+  color:#175cd3;
+  font-size:18px;
+  font-weight:800;
+}
+.toast-content{min-width:0}
+.toast-title{font-size:14px;font-weight:800;margin-bottom:3px}
+.toast-message{font-size:13px;line-height:1.38;color:#475467}
+.toast-close{
+  margin-left:auto;
+  padding:2px 6px;
+  background:transparent;
+  color:#667085;
+  font-size:20px;
+  line-height:1;
+}
 @media(max-width:900px){
   .app{grid-template-columns:1fr}
+  .topbar{position:relative}
+  .form{position:relative;top:auto;max-height:none;overflow-y:visible}
+  .map-header{position:relative;top:auto}
   .summary{grid-template-columns:repeat(2,1fr)}
   .toolbar{grid-template-columns:1fr}
+  .toast-container{top:10px;right:10px;width:calc(100vw - 20px)}
 }
 @media print{
   html,body{margin:0!important;background:#fff}
@@ -76,30 +173,42 @@ tr.bloqueio{background:var(--danger)}
     page-break-inside:auto;
     break-inside:auto;
     position:relative;
-    padding:10mm;
+    padding:8mm 9mm;
     background:#fff;
   }
   .setor-section + .setor-section{border-top:0;page-break-before:always;break-before:page}
   body.print-setor .summary{display:none!important}
   body.print-setor .setor-section{display:none!important}
   body.print-setor .setor-section.setor-imprimir{display:block!important}
-  .print-header{display:block;text-align:center;margin:0 0 5mm}
-  .print-logo{width:30mm;height:22mm;object-fit:contain;object-position:center}
-  .print-doc-title{font-size:20px;font-weight:800;text-transform:uppercase;margin-top:1.5mm}
+  .print-header{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:5mm;
+    text-align:left;
+    margin:0 0 4mm;
+    padding-bottom:3mm;
+    border-bottom:1.5px solid #1f2937;
+  }
+  .print-logo{width:25mm;height:18mm;object-fit:contain;object-position:center}
+  .print-heading{text-align:left}
+  .print-doc-title{font-size:18px;font-weight:800;text-transform:uppercase;margin-top:0}
   .print-meta{
     display:inline-block;
-    font-size:14px;
-    font-weight:800;
-    margin-top:2mm;
-    padding:1.5mm 4mm;
-    border:1px solid #333;
-    border-radius:4px;
+    font-size:10px;
+    font-weight:700;
+    margin-top:1.5mm;
+    padding:1mm 2.5mm;
+    border:1px solid #98a2b3;
+    border-radius:10px;
     color:#111;
+    background:#f8fafc;
   }
   .setor-title{font-size:18px;padding:0 0 2mm;margin:0 0 2mm;background:#fff;border-bottom:2px solid #222}
   table{min-width:0;width:100%;table-layout:fixed}
-  th,td{font-size:10px;padding:3.5px 3px;line-height:1.18;word-break:break-word;overflow-wrap:anywhere}
-  th{position:static;font-size:9px}
+  th,td{font-size:9.5px;padding:3px 3px;line-height:1.12;word-break:break-word;overflow-wrap:anywhere;border:1px solid #cbd5e1}
+  th{position:static;font-size:8.5px;background:#eaf0f6;color:#1f2937}
+  tr:nth-child(even){background:#f8fafc}
   tr{page-break-inside:avoid;break-inside:avoid}
   .muted{font-size:9px;line-height:1.16}
   .badge{font-size:10.5px;padding:3px 6px}
@@ -120,6 +229,7 @@ tr.bloqueio{background:var(--danger)}
 </style>
 </head>
 <body>
+<div class="toast-container" id="toastContainer" role="region" aria-live="polite" aria-label="Avisos"></div>
 <div class="topbar"><img class="topbar-logo" src="../assets/fucs-logo.jpg" alt="Logo FUCS">Dashboard - Mapa de Dietas</div>
 <main class="app">
   <section class="panel form">
@@ -154,15 +264,17 @@ tr.bloqueio{background:var(--danger)}
     </div>
   </section>
   <section class="panel">
-    <div class="summary" id="resumo" aria-live="polite" aria-label="Resumo do mapa de dietas"></div>
-    <div class="toolbar">
-      <input id="busca" aria-label="Buscar pacientes no mapa" placeholder="Buscar por leito, nome, dieta, restricao ou alergia">
-      <select id="filtroSetor" aria-label="Filtrar pacientes por setor"><option value="">Escolha o setor</option></select>
-      <select id="filtroDieta" aria-label="Filtrar pacientes por dieta"><option value="">Todas as dietas</option></select>
-      <button class="secondary no-print" id="imprimirSetor">Imprimir setor</button>
-      <button class="secondary no-print" id="imprimirTodos">Imprimir todos</button>
-      <button class="ghost no-print" id="limparTudo">Limpar mapa</button>
-      <button class="ghost no-print" id="abrirConfig">Configurar areas</button>
+    <div class="map-header no-print">
+      <div class="summary" id="resumo" aria-live="polite" aria-label="Resumo do mapa de dietas"></div>
+      <div class="toolbar">
+        <input id="busca" aria-label="Buscar pacientes no mapa" placeholder="Buscar por leito, nome, dieta, restricao ou alergia">
+        <select id="filtroSetor" aria-label="Filtrar pacientes por setor"><option value="">Escolha o setor</option></select>
+        <select id="filtroDieta" aria-label="Filtrar pacientes por dieta"><option value="">Todas as dietas</option></select>
+        <button class="secondary no-print" id="imprimirSetor">Imprimir setor</button>
+        <button class="secondary no-print" id="imprimirTodos">Imprimir todos</button>
+        <button class="ghost no-print" id="limparTudo">Limpar mapa</button>
+        <button class="ghost no-print" id="abrirConfig">Configurar areas</button>
+      </div>
     </div>
     <div class="config-panel no-print" id="configPanel">
       <h3>Configuracoes</h3>
@@ -421,8 +533,9 @@ function aplicarTextoConfiguracao(texto){
 function linhasLista(id){
   return $(id).value.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
 }
-function abrirConfiguracoes(){
-  const senha = prompt("Digite a senha para configurar as areas:");
+async function abrirConfiguracoes(){
+  const senha = await globalThis.upaPrompt("Digite a senha para configurar as areas:");
+  if(senha === null) return;
   if(senha !== CONFIG_SENHA){
     alert("Senha incorreta.");
     return;
@@ -488,14 +601,25 @@ function salvar(){
   carregarFormulario(null);
   $("leito").focus();
 }
-function excluir(){
+async function excluir(){
   const leito = $("leito").value;
   if(!leito) return;
-  if(!confirm("Excluir os dados deste leito?")) return;
+  if(!await globalThis.upaConfirm("Excluir os dados deste leito?")) return;
   registros = registros.filter(r => r.leito !== leito);
   localStorage.setItem("mapaDietasRegistros", JSON.stringify(registros));
   carregarFormulario(null);
   desenhar();
+}
+async function excluirSetor(setor){
+  const quantidade = registros.filter(r => r.setor === setor).length;
+  if(!quantidade) return;
+  if(!await globalThis.upaConfirm(`Excluir todos os ${quantidade} paciente(s) do setor "${setor}"?`, "Excluir setor")) return;
+  registros = registros.filter(r => r.setor !== setor);
+  localStorage.setItem("mapaDietasRegistros", JSON.stringify(registros));
+  if($("filtroSetor").value === setor) $("filtroSetor").value = "";
+  carregarFormulario(null);
+  desenhar();
+  mostrarAviso("Setor excluído", `${quantidade} paciente(s) removido(s) de ${setor}.`);
 }
 function classeDieta(dieta){
   const d = dieta.toLowerCase();
@@ -571,7 +695,10 @@ function desenhar(){
       <div class="print-doc-title">Mapa de Dietas</div>
       <div class="print-meta">Emitido em ${new Date().toLocaleString("pt-BR")}</div>
     </div>
-    <div class="setor-title">${globalThis.upaEscapeHtml(grupo.setor)}</div>
+    <div class="setor-title">
+      <span>${globalThis.upaEscapeHtml(grupo.setor)}</span>
+      <button class="setor-delete no-print" type="button" data-setor="${globalThis.upaEscapeHtml(grupo.setor)}" aria-label="Excluir setor ${globalThis.upaEscapeHtml(grupo.setor)}">Excluir setor</button>
+    </div>
     <table>
       <thead><tr><th>Leito</th><th>Paciente</th><th>Dieta</th><th>Via</th><th>Acomp.</th><th>Justif. acomp.</th><th>Internacao</th><th>Tempo</th><th>Restricao</th><th>Alergias</th><th>Observacoes</th><th>Horário da refeição</th></tr></thead>
       <tbody>${grupo.linhas.join("")}</tbody>
@@ -604,6 +731,26 @@ function atualizarDataImpressao(){
   const texto = "Emitido em " + new Date().toLocaleString("pt-BR");
   document.querySelectorAll(".print-meta").forEach(el => el.textContent = texto);
 }
+let toastTimer = null;
+function mostrarAviso(titulo, mensagem){
+  const container = $("toastContainer");
+  container.innerHTML = `
+    <div class="toast visible" role="status">
+      <div class="toast-icon" aria-hidden="true">i</div>
+      <div class="toast-content">
+        <div class="toast-title">${globalThis.upaEscapeHtml(titulo)}</div>
+        <div class="toast-message">${globalThis.upaEscapeHtml(mensagem)}</div>
+      </div>
+      <button class="toast-close" type="button" aria-label="Fechar aviso">&times;</button>
+    </div>`;
+  const toast = container.querySelector(".toast");
+  toast.querySelector(".toast-close").addEventListener("click", () => container.replaceChildren());
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("visible");
+    setTimeout(() => container.replaceChildren(), 220);
+  }, 4500);
+}
 function imprimirComLogos(){
   atualizarDataImpressao();
   window.print();
@@ -611,13 +758,14 @@ function imprimirComLogos(){
 function imprimirSetor(){
   const setor = $("filtroSetor").value;
   if(!setor){
-    alert("Escolha um setor antes de imprimir.");
+    mostrarAviso("Selecione um setor", "Escolha o setor no filtro da barra antes de clicar em imprimir.");
+    $("filtroSetor").focus();
     return;
   }
   limparModoImpressao();
   const secao = [...document.querySelectorAll(".setor-section")].find(el => el.dataset.setor === setor);
   if(!secao){
-    alert("Este setor nao tem pacientes para imprimir.");
+    mostrarAviso("Setor sem pacientes", "Este setor nao possui pacientes cadastrados no mapa.");
     return;
   }
   secao.classList.add("setor-imprimir");
@@ -626,7 +774,7 @@ function imprimirSetor(){
 }
 function imprimirTodos(){
   if(!registros.length){
-    alert("Nao ha pacientes no mapa para imprimir.");
+    mostrarAviso("Mapa vazio", "Nao ha pacientes cadastrados para imprimir.");
     return;
   }
   limparModoImpressao();
@@ -636,7 +784,7 @@ function limitarDietas(){
   const selecionadas = [...$("dieta").querySelectorAll("input:checked")];
   if(selecionadas.length <= 4) return;
   selecionadas[selecionadas.length - 1].checked = false;
-  alert("Selecione no máximo 4 opções de dieta.");
+  mostrarAviso("Limite de dietas", "Selecione no máximo 4 opções de dieta.");
 }
 
 preencherSelects();
@@ -650,8 +798,8 @@ $("imprimirTodos").addEventListener("click", imprimirTodos);
 $("abrirConfig").addEventListener("click", abrirConfiguracoes);
 $("aplicarConfig").addEventListener("click", aplicarTodasConfiguracoes);
 $("fecharConfig").addEventListener("click", () => $("configPanel").classList.remove("open"));
-$("limparTudo").addEventListener("click", () => {
-  if(!confirm("Limpar todo o mapa de dietas?")) return;
+$("limparTudo").addEventListener("click", async () => {
+  if(!await globalThis.upaConfirm("Limpar todo o mapa de dietas?")) return;
   registros = [];
   localStorage.setItem("mapaDietasRegistros", JSON.stringify(registros));
   carregarFormulario(null);
@@ -660,6 +808,11 @@ $("limparTudo").addEventListener("click", () => {
 $("busca").addEventListener("input", desenhar);
 $("filtroSetor").addEventListener("change", desenhar);
 $("filtroDieta").addEventListener("change", desenhar);
+$("mapa").addEventListener("click", async (event) => {
+  const botao = event.target.closest(".setor-delete");
+  if(!botao) return;
+  await excluirSetor(botao.dataset.setor);
+});
 window.addEventListener("afterprint", limparModoImpressao);
 $("setor").addEventListener("change", () => atualizarLeitosPorSetor());
 $("nascimento").addEventListener("input", () => $("idade").value = calcularIdade($("nascimento").value));
